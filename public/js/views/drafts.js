@@ -11,7 +11,7 @@ const GATED = ['linkedin_dm', 'linkedin_inmail', 'email', 'website_contact'];
 export function draftCard(d, { onChange = () => {}, showLead = false, ctx } = {}) {
   const ready = d.status === 'ready';
   const isAdmin = ctx?.user?.role === 'admin';
-  const blocked = ready && GATED.includes(d.channel) && d.review_status !== 'approved' && d.lead_ceo_status !== 'approved' && !isAdmin;
+  const blocked = ready && d.gate_on !== false && (d.gate_channels || GATED).includes(d.channel) && d.review_status !== 'approved' && d.lead_ceo_status !== 'approved' && !isAdmin;
   const text = d.channel === 'email' && d.subject ? `Subject: ${d.subject}\n\n${d.body}` : d.body;
   const body = h('textarea', { rows: Math.min(12, Math.max(4, d.body.split('\n').length + 1)), disabled: !ready });
   body.value = d.body;
@@ -45,7 +45,8 @@ export function draftCard(d, { onChange = () => {}, showLead = false, ctx } = {}
       isAdmin && d.review_status !== 'approved' ? h('button', { class: 'btn small', onclick: () => act(() => api('POST', `/api/leads/drafts/${d.id}/review`, { decision: 'approve' }), 'Approved') }, 'Approve') : null,
       isAdmin && d.review_status === 'submitted' ? h('button', { class: 'btn small', onclick: () => { const n = prompt('What should change?'); if (n && n.trim()) act(() => api('POST', `/api/leads/drafts/${d.id}/review`, { decision: 'changes', note: n.trim() }), 'Changes requested'); } }, 'Request changes') : null,
       isAdmin && d.review_status === 'approved' ? h('button', { class: 'btn small', onclick: () => act(() => api('PATCH', `/api/leads/drafts/${d.id}`, { approved: false }), 'Approval removed') }, 'Remove approval') : null,
-      h('button', { class: 'btn small primary', disabled: blocked, title: blocked ? 'The CEO has to approve this lead first (Send lead to CEO in the lead panel)' : 'Press only after you really sent it. This logs the activity.', onclick: () => {
+      h('button', { class: 'btn small primary', style: blocked ? 'opacity:.55' : '', title: blocked ? 'The CEO has to approve this lead first' : 'Press only after you really sent it. This logs the activity.', onclick: () => {
+        if (blocked) { toast('The CEO has not approved this lead yet. Use "Send to CEO" on this draft (or Send lead to CEO in the lead panel). Once approved, you can mark it sent.', true); return; }
         if (!confirm(d.channel === 'website_contact' ? 'Did you submit the form on their website?' : 'Did you send this? This logs it as sent.')) return;
         let evidence = '';
         if (d.channel === 'website_contact') { evidence = prompt('Paste the confirmation the website showed (or write what you saw):') || ''; if (evidence.trim().length < 5) { toast('The confirmation is needed to log this', true); return; } }

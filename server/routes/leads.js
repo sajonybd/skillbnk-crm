@@ -503,6 +503,8 @@ export function leadsRoutes(db) {
   };
   const preview = (t) => String(t).replace(/\s+/g, ' ').slice(0, 90);
 
+  // The screen needs the live gate state (Playbook switch) and the gated channels, not a hard-coded copy.
+  const withGate = (rows) => { const on = gateOn(); return rows.map((x) => ({ ...x, gate_on: on, gate_channels: APPROVAL_REQUIRED_CHANNELS })); };
   r.get('/drafts', (req, res) => {
     const where = ['l.deleted_at = \'\''];
     const params = [];
@@ -516,7 +518,7 @@ export function leadsRoutes(db) {
     if (req.query.review === 'replied') where.push("d.replied_at != ''");
     const limit = Math.min(Math.max(Number(req.query.limit) || 300, 1), 500);
     const rows = db.prepare(`${DRAFT_SELECT} WHERE ${where.join(' AND ')} ORDER BY ${status === 'ready' ? 'd.created_at ASC' : 'COALESCE(NULLIF(d.sent_at, \'\'), d.created_at) DESC'}, d.id LIMIT ?`).all(...params, limit);
-    res.json({ rows, send_window: DRAFT_SEND_WINDOW, channels: DRAFT_CHANNELS, review: DRAFT_REVIEW, gate: gateOn(), gated_channels: APPROVAL_REQUIRED_CHANNELS });
+    res.json({ rows: withGate(rows), send_window: DRAFT_SEND_WINDOW, channels: DRAFT_CHANNELS, review: DRAFT_REVIEW, gate: gateOn(), gated_channels: APPROVAL_REQUIRED_CHANNELS });
   });
   r.get('/drafts/count', (req, res) => {
     const own = /^\d+$/.test(req.query.owner || '') ? ' AND l.owner_id = ' + Number(req.query.owner) : '';
@@ -705,7 +707,7 @@ export function leadsRoutes(db) {
     const links = db.prepare('SELECT id, kind, label, url, created_at FROM lead_links WHERE lead_id = ? ORDER BY id').all(lead.id);
     const fit = fitOf(lead);
     const drafts = db.prepare(`${DRAFT_SELECT} WHERE d.lead_id = ? AND d.status != 'discarded' ORDER BY d.id DESC LIMIT 20`).all(lead.id);
-    res.json({ lead, fit, guide: guideOf(lead, { fit, counts: countsFor(db, lead.id), today: todayLocal(), rules: getRules(db), meetings }), activities, meetings, links, drafts });
+    res.json({ lead, fit, guide: guideOf(lead, { fit, counts: countsFor(db, lead.id), today: todayLocal(), rules: getRules(db), meetings }), activities, meetings, links, drafts: withGate(drafts) });
   });
 
   // One lead for that chat: everything the CRM knows, the suggested next step and a place for your own findings.
