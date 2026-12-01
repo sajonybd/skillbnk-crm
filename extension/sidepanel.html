@@ -33,7 +33,7 @@
   <div class="row"><label><input type="checkbox" id="autosave" style="width:auto"> Save the ChatGPT result to the CRM automatically (nothing is ever sent)</label></div>
   <div class="row"><label><input type="checkbox" id="deep" style="width:auto"> Check website, LinkedIn, webmail before asking ChatGPT</label></div>
   <div class="row"><button id="save">Save settings</button><button id="exportSettings">Export settings backup</button><button id="importSettings">Import settings backup</button><input id="settingsFile" type="file" accept="application/json,.json" style="display:none"><span id="settingsBackupStatus" class="muted"></span></div>
-  <div class="muted">A settings backup contains your CRM token, calendar secret, and any AI API keys. Keep the file private. Chrome clears extension storage when you uninstall; export before removing the extension, then import after installing the replacement.</div>
+  <div class="muted">The backup contains your CRM token, calendar secret, AI API keys, and engagement history used to avoid rechecking leads. Keep it private. Chrome clears extension storage when you uninstall; export before removing the extension, then import after installing the replacement.</div>
 </details>
 <div class="row"><button id="sweep">Run daily sweep</button><span class="muted">Reads sent invitations, the LinkedIn inbox list (and webmail soon). Read-only.</span></div>
 <div id="sweep-out" class="muted"></div>

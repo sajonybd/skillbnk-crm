@@ -13,7 +13,7 @@ It prepares drafts. It never sends a message, email or form by itself. Since 0.1
 ## Update or replace the extension
 - Use **Reload** in `chrome://extensions` for an update in the same installed folder. The fixed manifest key keeps the extension ID stable, so Chrome storage survives updates and reloads.
 - Before uninstalling or moving to a different unpacked folder, open Settings and press **Export settings backup**. After installing the replacement, press **Import settings backup**. Chrome deletes `storage.local` when an extension is uninstalled, so the backup is needed to restore settings.
-- The backup contains the CRM token, calendar secret URL, and any OpenAI or Anthropic API keys. Keep it private and delete it securely when no longer needed.
+- The backup contains the CRM token, calendar secret URL, any OpenAI or Anthropic API keys, and engagement memory used to avoid rechecking leads. Keep it private and delete it securely when no longer needed.
 
 ## Daily use
 1. **Load leads** (To research, My leads, or another list).
@@ -54,7 +54,9 @@ Open **Auto-engage** in the side panel and press **Start auto-engage**. Keep the
 
 ## 0.21.2: any error in Auto-engage now stops it where it happened and waits for you: a browser notification, a red badge and a box over the panel with the details, and three choices (Try this lead again when that is safe, Skip this lead, Stop). The Stop button and the stuck watchdog still work; waiting for you is not counted as stuck. The last 30 errors are kept in the extension storage (engageErrors). A rejected comment is included in the log row and CRM note when the post is skipped.
 
-## 0.21.3: Auto-engage skips old, promo and sensitive posts before calling the AI/API, logs the reason and AI decision per lead, and uses comment-first behavior: no like unless a valid comment is ready, and the comment must be confirmed before a like is clicked. The 14-day post-age limit is stated accurately. Settings can be exported and restored across an uninstall/reinstall; the backup includes credentials and must be kept private.
+## 0.21.3: Auto-engage skips old, promo and sensitive posts before calling the AI/API, logs the reason and AI decision per lead, and uses comment-first behavior: no like unless a valid comment is ready, and the comment must be confirmed before a like is clicked. The 14-day post-age limit is stated accurately. Settings and engagement memory can be exported and restored across an uninstall/reinstall; the backup includes credentials and must be kept private.
+
+## 0.21.4: lead selection paginates past already-checked CRM rows so they cannot block unchecked leads later in the list. The queue log reports how many rows were scanned and already checked today. Settings backup also keeps the daily-check memory and seen-post memory, so restoring it after reinstall avoids rechecking the same leads.
 
 ## 0.21.1: fixed extension ID (manifest key) so updating from any folder keeps the saved settings; daily like/comment counts also read from the CRM; leads with nothing to engage with are not re-checked for 5 days; quick research only for leads that have a post; memory writes are safe; Start refuses while already running.
 

@@ -142,7 +142,7 @@ $('save').onclick = async () => { for (const k of ['crm', 'token', 'project', 'w
 // but deletes it on uninstall. These backups carry only user settings (including credentials).
 $('exportSettings').onclick = async () => {
   try {
-    const settings = await chrome.storage.local.get(['cfg', 'engageCfg']);
+    const settings = await chrome.storage.local.get(['cfg', 'engageCfg', 'engageLeads', 'engageSnooze', 'engageSeen', 'actCount']);
     const backup = { format: 'skillbnk-extension-settings', version: 1, createdAt: new Date().toISOString(), settings };
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = `skillbnk-extension-settings-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -157,7 +157,7 @@ $('settingsFile').onchange = async (ev) => {
     const backup = JSON.parse(await file.text());
     if (backup?.format !== 'skillbnk-extension-settings' || backup?.version !== 1 || !backup.settings || typeof backup.settings !== 'object') throw new Error('This is not a supported skillBNK settings backup.');
     const updates = {};
-    for (const key of ['cfg', 'engageCfg']) if (backup.settings[key] && typeof backup.settings[key] === 'object' && !Array.isArray(backup.settings[key])) updates[key] = backup.settings[key];
+    for (const key of ['cfg', 'engageCfg', 'engageLeads', 'engageSnooze', 'engageSeen', 'actCount']) if (backup.settings[key] && typeof backup.settings[key] === 'object' && !Array.isArray(backup.settings[key])) updates[key] = backup.settings[key];
     if (!Object.keys(updates).length) throw new Error('The backup contains no settings to restore.');
     await chrome.storage.local.set(updates);
     $('settingsBackupStatus').textContent = 'Settings restored. Reloading the extension panel…';

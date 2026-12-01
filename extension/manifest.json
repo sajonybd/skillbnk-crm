@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAleOpo/bSdugGDEpgYFD7aRAeaeSa4A77Ewq69DCplietHnc5qSv0uIdE2m5y1jWNyhnmIkHw3QYhAOMR/B/HfqoLI9wEd4HFQ9xVMsNz3/Iy6ZprC/42ysq+PoEFe9mJhB2PKsebiwkhrgTv87xlz0z6QJXWK49n1K2twhpuaVd1Vu3bXD7uhnghFH+httruudRFFO/rWdkDl3UwttXgaN5dte0DjyZOfeukp8BkAMDhqP7hORgUFNFzjJIvnYKHmYu1cIaR6mdEZ0rFDVgjbwBzcwPaQAKrUdC2l8ev2ERXAx2NUXOjEYS2NQSQEeWh+E8ByLD1BT6XC+sqykaizwIDAQAB",
   "name": "skillBNK Research Assistant",
-  "version": "0.21.3",
+  "version": "0.21.4",
   "icons": { "128": "icon.png" },
   "description": "Takes the next lead from the skillBNK CRM, asks ChatGPT in the skillBNK project, and saves the reviewed answer back to the CRM. Prepares drafts only; never sends.",
   "permissions": [

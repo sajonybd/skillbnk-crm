@@ -365,13 +365,21 @@ async function engageBatch(c, gen) {
   const doneToday = ((await chrome.storage.local.get('engageLeads')).engageLeads || {}); const snoozed = ((await chrome.storage.local.get('engageSnooze')).engageSnooze || {}); const today = new Date().toLocaleDateString('en-CA');
   const pending = (l) => slugOf(l.linkedin) && l.fit?.suggest !== 'skip' && !['NI'].includes(l.outreach_status) && l.quality !== 'Not a Fit' && doneToday[l.id] !== today && !(snoozed[l.id] > Date.now()) && !(!c.live && doneToday[l.id] === today + ':dry'); // checked today = skip until tomorrow; a dry-run check does not stop the LIVE run
   // Every fit lead, in this order: new leads, invite pending, accepted, messaged (no reply), replied, meeting booked, parked, not yet researched. Only 'not interested' and 'not a fit' are left out.
-  let rows = []; const have = new Set();
+  let rows = [], fetched = 0, checkedToday = 0; const have = new Set();
   for (const grp of ['engage', 'invited', 'message', 'followup', 'replied', 'meeting', 'nurture', 'research']) {
-    const got = ((await crm('GET', `/api/leads?owner=${encodeURIComponent(cfg.owner || 'me')}&work=${grp}&limit=100`)).rows || []).filter((l) => pending(l) && !have.has(l.id));
-    for (const l of got) { have.add(l.id); rows.push(l); }
+    for (let page = 1; ; page++) {
+      const result = await crm('GET', `/api/leads?owner=${encodeURIComponent(cfg.owner || 'me')}&work=${grp}&limit=200&page=${page}`); const source = result.rows || []; fetched += source.length;
+      if (!source.length) break;
+      for (const l of source) {
+        if (doneToday[l.id] === today || (!c.live && doneToday[l.id] === today + ':dry')) checkedToday++;
+        if (pending(l) && !have.has(l.id)) { have.add(l.id); rows.push(l); }
+      }
+      if (rows.length >= c.perRun || source.length < 200) break;
+    }
     if (rows.length >= c.perRun) break;
   }
-  if (!rows.length) { elog('no fit leads left to look at today', 'ok'); return { handled: 0, looked: 0 }; }
+  elog(`Queue: found ${rows.length} unchecked leads from ${fetched} CRM rows; ${checkedToday} rows were already checked today.`, '');
+  if (!rows.length) { elog('no unchecked fit leads left to look at today', 'ok'); return { handled: 0, looked: 0 }; }
   const seen = await engSeen(); const useApi = aiProviders(c).length > 0; aiTrace(useApi ? `AI mode: ${aiProviders(c).map((x) => AI_NAME[x]).join(' then ')} API in the background. The ChatGPT tab is NOT used.` : 'AI mode: ChatGPT tab (slow). Enter an API key in this box to make it fast.'); let chatId = useApi ? null : await chatTab(cfg.project); let handled = 0, looked = 0;
   const batch = rows.slice(0, c.perRun);
   for (let li = 0; li < batch.length; li++) {
