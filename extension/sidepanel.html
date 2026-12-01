@@ -32,7 +32,8 @@
   <div class="row"><label><input type="checkbox" id="followup" style="width:auto"> After saving, do the follow-up: read the public page the research asked for and ask ChatGPT for a draft (nothing is ever sent)</label></div>
   <div class="row"><label><input type="checkbox" id="autosave" style="width:auto"> Save the ChatGPT result to the CRM automatically (nothing is ever sent)</label></div>
   <div class="row"><label><input type="checkbox" id="deep" style="width:auto"> Check website, LinkedIn, webmail before asking ChatGPT</label></div>
-  <div class="row"><button id="save">Save settings</button></div>
+  <div class="row"><button id="save">Save settings</button><button id="exportSettings">Export settings backup</button><button id="importSettings">Import settings backup</button><input id="settingsFile" type="file" accept="application/json,.json" style="display:none"><span id="settingsBackupStatus" class="muted"></span></div>
+  <div class="muted">A settings backup contains your CRM token, calendar secret, and any AI API keys. Keep the file private. Chrome clears extension storage when you uninstall; export before removing the extension, then import after installing the replacement.</div>
 </details>
 <div class="row"><button id="sweep">Run daily sweep</button><span class="muted">Reads sent invitations, the LinkedIn inbox list (and webmail soon). Read-only.</span></div>
 <div id="sweep-out" class="muted"></div>
@@ -48,6 +49,7 @@
 <div id="status" class="card" style="display:none"></div>
 <div id="work-area"></div>
 <h2>Finished and saved</h2><div id="done" class="muted">Nothing yet.</div>
+<div id="engage"></div>
 <div id="queue"></div>
 <h2>Log</h2><div id="log"></div>
 <script src="sidepanel.js"></script>
@@ -57,4 +59,6 @@
 <script src="prescreen.js"></script>
 <script src="followup.js"></script>
 <script src="actions.js"></script>
+<script src="engage.js"></script>
+<script src="guard.js"></script>
 </body></html>

@@ -9,11 +9,11 @@ const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a
 const slugOf = (u) => (/linkedin\.com\/in\/([^/?#]+)/i.exec(u || '') || [])[1]?.toLowerCase().replace(/\/$/, '') || '';
 
 // Each site has its own steady tab in the work window (LinkedIn, Email, Website). They are reused, never closed, and do not steal your focus.
-async function openBg(url) {
-  checkStop(); const key = tabKeyOf(url); liveNote(`${TAB_NAMES[key]} tab: opening ` + url.replace(/^https?:\/\//, '').slice(0, 60));
+async function openBg(url, o = {}) {
+  (o.check || checkStop)(); const key = o.key || tabKeyOf(url); (o.note || liveNote)(`${TAB_NAMES[key]} tab: opening ` + url.replace(/^https?:\/\//, '').slice(0, 60));
   const tab = await siteTab(key, url);
   await new Promise((res) => { const f = (id, info) => { if (id === tab.id && info.status === 'complete') { chrome.tabs.onUpdated.removeListener(f); res(); } }; chrome.tabs.onUpdated.addListener(f); setTimeout(res, 20000); });
-  await sleep(key === 'linkedin' ? 2500 + Math.random() * 2000 : 1200 + Math.random() * 900); // let the page draw
+  await sleep(/linkedin/.test(key) ? 2500 + Math.random() * 2000 : 1200 + Math.random() * 900); // let the page draw
   return tab.id;
 }
 const runIn = async (tabId, func, args = []) => (await chrome.scripting.executeScript({ target: { tabId }, func, args }))[0]?.result;

@@ -125,7 +125,12 @@ async function pageActSentCheck(first, noteStart) {
 }
 
 // ───────── panel side ─────────
-async function actCount(type) { const day = new Date().toLocaleDateString('en-CA'); const s = (await chrome.storage.local.get('actCount')).actCount || {}; return s.day === day ? (s[type] || 0) : 0; }
+let planCache = { at: 0, t: [] };
+async function crmDone(metric) { // what the CRM already counts for this person today (the dashboard numbers), cached 45 s
+  if (Date.now() - planCache.at > 45000) { try { const p = await crm('GET', '/api/plan?assignee=me&day=today'); planCache = { at: Date.now(), t: p.members?.[0]?.targets || [] }; } catch { planCache.at = Date.now() - 30000; } }
+  return planCache.t.find((x) => x.metric === metric)?.done || 0;
+}
+async function actCount(type) { const day = new Date().toLocaleDateString('en-CA'); const s = (await chrome.storage.local.get('actCount')).actCount || {}; const local = s.day === day ? (s[type] || 0) : 0; return Math.max(local, await crmDone(type)); } // the larger of this browser's count and the CRM's, so a reset browser cannot go over the daily limit
 async function actBump(type) { const day = new Date().toLocaleDateString('en-CA'); const s = (await chrome.storage.local.get('actCount')).actCount || {}; const cur = s.day === day ? s : { day }; cur[type] = (cur[type] || 0) + 1; await chrome.storage.local.set({ actCount: cur }); return cur[type]; }
 async function actCapOk(type, say) { const n = await actCount(type); if (n >= ACT_CAP[type]) { say(`Daily safety limit reached (${n} of ${ACT_CAP[type]}). Stop for today to protect the account.`, 'err'); return false; } return true; }
 const firstOf = (lead) => String(lead.first_name || '').trim();

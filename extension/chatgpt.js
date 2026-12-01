@@ -11,11 +11,29 @@ const assistantMsgs = () => {
   for (const sel of ['[data-message-author-role="assistant"]', '[data-turn="assistant"]', 'article[data-testid^="conversation-turn"]:has(.markdown) .markdown', 'div.markdown']) { const x = [...document.querySelectorAll(sel)]; if (x.length) return x; }
   return [];
 };
-// If none of the selectors above match (ChatGPT changed its page again), find the answer by its content: our JSON block is a code block holding "needs_human".
-const jsonBlocks = () => [...document.querySelectorAll('pre, code')].filter((e) => /"needs_human"/.test(e.innerText || '') && !e.closest('textarea,#prompt-textarea,form'));
-const getAnswer = (blocksBefore = 0) => {
+// If none of the selectors above match (ChatGPT changed its page again), find the answer by its content: our JSON block is a code block holding "needs_human" (research) or "relevant" (Auto-engage).
+const jsonBlocks = () => [...document.querySelectorAll('pre, code')].filter((e) => /"needs_human"|"relevant"\s*:/.test(e.innerText || '') && !e.closest('textarea,#prompt-textarea,form'));
+// Last resort: ChatGPT showed the answer as plain text (no code block, no known message tag). Pull valid JSON objects out of the page text.
+const textJsons = () => {
+  const t = (document.querySelector('main')?.innerText || document.body.innerText || ''); const out = []; let i = 0;
+  while ((i = t.indexOf('{', i)) !== -1) {
+    const j = t.indexOf('}', i); if (j === -1) break;
+    for (let k = t.indexOf('}', i); k !== -1; k = t.indexOf('}', k + 1)) { const c = t.slice(i, k + 1); if (/"(relevant|needs_human)"/.test(c)) { try { JSON.parse(c); out.push(c); i = k; break; } catch { /* longer candidate */ } } if (k - i > 6000) break; }
+    i++;
+  }
+  return out;
+};
+const getAnswer = (blocksBefore = 0, textBefore = 0, ref = '') => {
+  if (ref) { // Every Auto-engage question carries a one-time ref code that ChatGPT must copy into its json, so the right answer is found even when the chat page trims old messages
+    const blk = [...document.querySelectorAll('pre, code')].filter((e) => !e.closest('textarea,#prompt-textarea,form') && (e.innerText || '').includes(ref) && /"relevant"/.test(e.innerText || ''));
+    if (blk.length) return { text: blk[blk.length - 1].innerText, via: 'code block (ref)' };
+    const tj = textJsons().filter((x) => x.includes(ref)); if (tj.length) return { text: tj[tj.length - 1], via: 'page text (ref)' };
+    const am = assistantMsgs().filter((x) => (x.innerText || '').includes(ref) && /"relevant"/.test(x.innerText || '')); if (am.length) return { text: am[am.length - 1].innerText, via: 'message (ref)' };
+    return { text: '', via: 'none' };
+  }
   const m = assistantMsgs(); if (m.length) return { text: m[m.length - 1].innerText, via: 'message' };
   const b = jsonBlocks(); if (b.length > blocksBefore) return { text: b[b.length - 1].innerText, via: 'code block' };
+  const tj = textJsons(); if (tj.length > textBefore) return { text: tj[tj.length - 1], via: 'page text' };
   return { text: '', via: 'none' };
 };
 const progress = (note) => { try { chrome.runtime.sendMessage({ type: 'progress', note }); } catch { /* panel closed */ } };
@@ -28,10 +46,10 @@ const sendBtn = () => {
 };
 const pressEnter = (box) => { for (const t of ['keydown', 'keypress', 'keyup']) box.dispatchEvent(new KeyboardEvent(t, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true })); };
 
-async function ask(prompt, timeoutMs = 420000) {
+async function ask(prompt, timeoutMs = 420000, ref = '') {
   const box = await waitFor(composer, 30000);
   if (!box) return { ok: false, error: 'Could not find the ChatGPT message box. Open the skillBNK project page and try again.' };
-  const before = assistantMsgs().length, blocksBefore = jsonBlocks().length, lenBefore = (document.querySelector('main')?.innerText || '').length;
+  const before = assistantMsgs().length, blocksBefore = jsonBlocks().length, textBefore = textJsons().length, lenBefore = (document.querySelector('main')?.innerText || '').length;
   box.focus();
   document.execCommand('selectAll', false);
   document.execCommand('delete', false);
@@ -47,7 +65,7 @@ async function ask(prompt, timeoutMs = 420000) {
   // Sending: the long prompt in the box also makes the page text grow, so that cannot tell us the send worked.
   // "Sent" = the box emptied, or the Stop button appeared, or a new answer block appeared.
   const boxLen = () => (box.innerText || box.value || '').trim().length;
-  const sent = () => stopBtn() || assistantMsgs().length > before || jsonBlocks().length > blocksBefore || boxLen() < 5;
+  const sent = () => stopBtn() || assistantMsgs().length > before || jsonBlocks().length > blocksBefore || textJsons().length > textBefore || boxLen() < 5;
   const realClick = (el) => { for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })); };
   await sleep(600 + Math.random() * 500); // a short human-like pause, lets the page enable the Send button
   let started = false;
@@ -62,13 +80,13 @@ async function ask(prompt, timeoutMs = 420000) {
     if (attempt > 1) progress(`Sending the prompt to ChatGPT, try ${attempt}…`);
     started = !!(await waitFor(sent, attempt > 2 ? 4000 : 7000));
   }
-  if (started) started = !!(await waitFor(() => assistantMsgs().length > before || stopBtn() || jsonBlocks().length > blocksBefore, 60000));
+  if (started) started = !!(await waitFor(() => assistantMsgs().length > before || stopBtn() || jsonBlocks().length > blocksBefore || textJsons().length > textBefore, 60000));
   if (!started) return { ok: false, error: 'The prompt was pasted but ChatGPT did not start answering. Press the send arrow yourself, then run this lead again.' };
   const end = Date.now() + timeoutMs;
   let last = ''; let stable = 0; const t0 = Date.now();
   while (Date.now() < end) {
     await sleep(1000);
-    const ans = getAnswer(blocksBefore); const text = ans.text;
+    const ans = getAnswer(blocksBefore, textBefore, ref); const text = ans.text;
     // Done = the text stopped changing and the Stop button is gone. If the Stop button never goes away, 25 quiet seconds is enough.
     if (text && text === last) { stable++; if ((!stopBtn() && stable >= 3) || stable >= 25) return { ok: true, text, url: location.href }; } else stable = 0;
     last = text;
@@ -90,5 +108,5 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     return;
   }
   if (msg?.type === 'read') { const a = getAnswer(0); reply({ ok: !!a.text, text: a.text, url: location.href, error: a.text ? '' : 'No ChatGPT answer found on this page' }); return; }
-  if (msg?.type === 'ask') { ask(msg.prompt).then(reply).catch((e) => reply({ ok: false, error: String(e) })); return true; }
+  if (msg?.type === 'ask') { ask(msg.prompt, msg.timeoutMs || undefined, msg.ref || '').then(reply).catch((e) => reply({ ok: false, error: String(e) })); return true; }
 });

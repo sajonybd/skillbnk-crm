@@ -44,11 +44,12 @@ async function polishDrafts(lead, data, tabId) {
   try {
     const store = (await chrome.storage.local.get('openers')).openers || [];
     const bad = (data.drafts || []).map((x) => ({ x, issues: lintDraft(x, store) })).filter((y) => y.issues.length);
-    if (bad.length && tabId) {
-      liveNote('Style check: asking ChatGPT to rewrite ' + bad.length + ' draft(s)');
+    const aiOn = (await aiMode()).on;
+    if (bad.length && (tabId || aiOn)) {
+      liveNote('Style check: asking the AI to rewrite ' + bad.length + ' draft(s)');
       const list = bad.map((y) => `- ${y.x.channel}: "${y.x.body}"\n  Problems: ${y.issues.join('; ')}`).join('\n');
       const prompt = `STYLE CHECK for ${lead.first_name} ${lead.last_name}. These drafts break the writing standard:\n${list}\n\nRewrite ONLY those drafts. Use a different opening and structure from these recent drafts: ${store.slice(-8).map((o) => '"' + o + '"').join(', ') || '(none)'}. Pick ONE hook only this person has (a move, something they built or shared, a role, a number). One question, ask how, what or why about THEM, not yes/no. No product, no offer. Connection note 300 characters or fewer. Keep every other key of the json block as in your last answer, with the full drafts array. Answer with one line, then the json block.\n\nWriting standard:\n${WRITING}`;
-      const a = await Promise.race([chrome.tabs.sendMessage(tabId, { type: 'ask', prompt }), new Promise((r) => setTimeout(() => r({ ok: false, error: 'style check timed out' }), 45000))]);
+      const a = await Promise.race([askModel(tabId, prompt, { label: 'style check' }).catch((e) => ({ ok: false, error: e.message })), new Promise((r) => setTimeout(() => r({ ok: false, error: 'style check timed out' }), 60000))]);
       const d2 = a?.ok ? extractJson(a.text) : null;
       if (d2?.drafts?.length) { const keep = (data.drafts || []).filter((x) => !bad.some((y) => y.x.channel === x.channel)); data.drafts = [...keep, ...d2.drafts]; log(`Style check rewrote ${bad.length} draft(s) for ${lead.first_name} ${lead.last_name}`, 'ok'); }
       else log('Style check: no rewrite came back, original draft kept', 'err');
@@ -125,9 +126,9 @@ async function askAndSave(lead, d, r, task, evidence, kind) {
     ? 'You saved this lead as ' + String(d.verdict).toUpperCase() + ' with NO draft. Write the draft now (in Shiblu\'s voice, from the rulebook) for the next action. If a draft is truly impossible today, put the exact reason and the one page or inbox a person must check in needs_human.'
     : 'Use this evidence to finish the task. Update the verdict only if the evidence changes it. Give ONE next_action a person can do today and write the draft for it (in Shiblu\'s voice, from the rulebook). If the evidence is missing or says sign-in needed, say so in needs_human and still give the best draft you can.';
   const prompt = `FOLLOW-UP for ${lead.first_name} ${lead.last_name}${lead.company ? ' (' + lead.company + ')' : ''}.${summary}\nThe task from your last answer was: ${task || '(none, a draft was missing)'}\nThe browser extension did that task read-only. What it saw:\n\n${evidence}\n\n${need}\nWriting standard for any draft:\n${WRITING}\n\n${kind === 'thread' ? await availabilityBlock() + '\n\n' : ''}Answer briefly, then end with the same machine-readable json block as before (all keys, one code block tagged json).`;
-  const tabId = await chatTab(r.url && /\/c\//.test(r.url) ? r.url : cfg.project);
-  const a = await chrome.tabs.sendMessage(tabId, { type: 'ask', prompt });
-  if (!a?.ok) throw new Error(a?.error || 'No answer from ChatGPT');
+  const tabId = await chatTabIf(r.url && /\/c\//.test(r.url) ? r.url : cfg.project);
+  const a = await askModel(tabId, prompt, { label: 'follow-up draft', rules: true });
+  if (!a?.ok) throw new Error(a?.error || 'No answer from the AI');
   const d2 = extractJson(a.text); if (!d2) throw new Error('The follow-up answer had no JSON block. The first result stays saved.');
   await polishDrafts(lead, d2, tabId);
   d2.needs_human = d2.needs_human || ''; d2.links = [...(d.links || []), ...(d2.links || [])];
@@ -190,12 +191,12 @@ async function prepNext(lead, cur, r, box) {
   const evidence = await evidenceFor(lead, kind);
   const rules = allowed.map((c) => `- ${c}: ${STEP_RULE[c]}`).join('\n');
   const prompt = `NEXT TOUCH for ${lead.first_name} ${lead.last_name}${lead.company ? ' (' + lead.company + ')' : ''}.\nThe CRM says the next step is: ${g.action}. Why: ${g.why || '-'}\nAllowed draft channel(s):\n${rules}\n\nEvidence the extension read (read-only):\n${evidence || '(none)'}\n\nWrite ONLY the draft for this step, in Shiblu's voice from the rulebook, one draft in the best allowed channel. Keep every other key of the json block as in your last answer. Never send, only draft. Writing standard:\n${WRITING}\n\n${kind === 'reply' ? await availabilityBlock() + '\n\n' : ''}Answer in two lines, then the json block with the draft in "drafts".`;
-  const tabId = await chatTab(r.url && /\/c\//.test(r.url) ? r.url : cfg.project);
-  const a = await chrome.tabs.sendMessage(tabId, { type: 'ask', prompt });
-  if (!a?.ok) throw new Error(a?.error || 'No answer from ChatGPT');
+  const tabId = await chatTabIf(r.url && /\/c\//.test(r.url) ? r.url : cfg.project);
+  const a = await askModel(tabId, prompt, { label: 'follow-up draft', rules: true });
+  if (!a?.ok) throw new Error(a?.error || 'No answer from the AI');
   const d2 = extractJson(a.text); if (d2) await polishDrafts(lead, d2, tabId);
   const drafts = (d2?.drafts || []).filter((x) => allowed.includes(x.channel));
-  if (!drafts.length) throw new Error('ChatGPT gave no usable draft for this step. Next touch stays: ' + g.action);
+  if (!drafts.length) throw new Error('The AI gave no usable draft for this step. Next touch stays: ' + g.action);
   const res = await crm('POST', `/api/leads/${lead.id}/ai-result`, followBody({ ...cur, needs_human: '', drafts, links: cur.links || [] }));
   log(`Next touch ready for ${lead.first_name} ${lead.last_name}: ${drafts[0].channel} draft saved. Review it in the CRM, nothing was sent.`, 'ok');
   box.replaceChildren(el('div', { class: 'ok' }, `Next touch drafted (${g.action}). Review and send it yourself.`), ...quickLinks(lead, res.saved || []));

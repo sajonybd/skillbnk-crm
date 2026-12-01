@@ -4,26 +4,28 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v !== null && v !== undefined && v !== false) n.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c))); return n; };
 
 // ── Live panel: shows the plan, the step in progress and the page being opened, so you can see what the extension does ──
-let stopRun = false, livePlanSteps = [], liveIdx = -1, workWin = null, chatWin = null; // ChatGPT gets its own window: a tab hidden behind another tab stops drawing and sending
+let stopRun = false, livePlanSteps = [], liveIdx = -1, workWin = null, chatWin = null, engWin = null; // ChatGPT gets its own window: a tab hidden behind another tab stops drawing and sending
  const workTabs = {}; // key -> tab id
-const TAB_NAMES = { chatgpt: 'ChatGPT', linkedin: 'LinkedIn', mail: 'Email', site: 'Website' };
+const TAB_NAMES = { chatgpt: 'ChatGPT', linkedin: 'LinkedIn', mail: 'Email', site: 'Website', 'eng-linkedin': 'Auto-engage LinkedIn' };
 const tabKeyOf = (url) => /chatgpt\.com/i.test(url) ? 'chatgpt' : /linkedin\.com/i.test(url) ? 'linkedin' : /privateemail\.com|namecheap/i.test(url) ? 'mail' : 'site';
 // Four steady tabs (ChatGPT, LinkedIn, Email, Website) in ONE separate Chrome window. The window is opened without taking focus, so you can keep working in your own window.
 let tabLock = Promise.resolve(); // tab opens run one at a time so parallel reads never open two work windows
 function siteTab(key, url) { const run = tabLock.then(() => siteTabNow(key, url)); tabLock = run.catch(() => {}); return run; }
+const tabRetry = async (fn) => { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (i >= 9 || !/cannot be edited right now|dragging/i.test(String(e.message || e))) throw e; await new Promise((r) => setTimeout(r, 1000 + i * 500)); } } }; // Chrome refuses tab changes while you drag a tab: wait and try again
 async function siteTabNow(key, url) {
   const isChat = key === 'chatgpt';
-  const wid = isChat ? chatWin : workWin;
+  const isEng = key.startsWith('eng-'); // Auto-engage has its own window and tab, so it never moves the research tabs
+  const wid = isChat ? chatWin : isEng ? engWin : workWin;
   let win = wid ? await chrome.windows.get(wid).catch(() => null) : null;
   let tab = workTabs[key] ? await chrome.tabs.get(workTabs[key]).catch(() => null) : null;
   if (tab && win && tab.windowId !== win.id) tab = null;
   if (!win) {
     win = await chrome.windows.create({ url, focused: false, type: 'normal', width: 1100, height: 800 });
-    if (isChat) chatWin = win.id; else { workWin = win.id; for (const k of Object.keys(workTabs)) if (k !== 'chatgpt') delete workTabs[k]; }
+    if (isChat) chatWin = win.id; else if (isEng) engWin = win.id; else { workWin = win.id; for (const k of Object.keys(workTabs)) if (k !== 'chatgpt' && !k.startsWith('eng-')) delete workTabs[k]; }
     tab = win.tabs[0];
   }
-  else if (tab) tab = await chrome.tabs.update(tab.id, { url, active: true });
-  else tab = await chrome.tabs.create({ windowId: win.id, url, active: true });
+  else if (tab) tab = await tabRetry(() => chrome.tabs.update(tab.id, { url, active: true }));
+  else tab = await tabRetry(() => chrome.tabs.create({ windowId: win.id, url, active: true }));
   workTabs[key] = tab.id; liveTabs();
   return tab;
 }
@@ -42,7 +44,8 @@ function livePlan(title, steps) {
   $('live').style.display = ''; $('live-title').textContent = title; $('live-stop').style.display = ''; $('live-now').textContent = ''; liveRender();
 }
 function liveAt(i, note) { if (!livePlanSteps.length) return; liveIdx = i; liveRender(); if (note) liveNote(note); }
-function liveNote(t) { const n = $('live-now'); if (n) n.textContent = t; liveHistAdd(t); }
+let lastTouch = Date.now(); let lastNoteText = '';
+function liveNote(t) { lastTouch = Date.now(); lastNoteText = t; const n = $('live-now'); if (n) n.textContent = t; liveHistAdd(t); }
 function liveEnd(text) { document.getElementById('live-read').style.display = 'none'; liveIdx = livePlanSteps.length; liveRender(); $('live-stop').style.display = 'none'; liveNote(text || 'Done'); }
 function checkStop() { if (stopRun) throw new Error('Stopped by you'); }
 chrome.runtime.onMessage.addListener((m) => { if (m?.type === 'progress') liveNote(m.note); });
@@ -93,7 +96,7 @@ async function refreshTargets() {
     $('targets').replaceChildren(el('b', {}, 'Today: '), ...(t.length ? t.map((x) => el('span', { style: 'margin-right:8px;white-space:nowrap' + (x.done >= x.target ? ';color:#0a7a2f' : '') }, `${x.label} ${x.done}/${x.target}`)) : ['no targets set']));
   } catch { /* not important */ }
 }
-const log = (m, cls = '') => { const d = el('div', { class: cls }, `${new Date().toLocaleTimeString()} ${m}`); $('log').prepend(d); if (!cls) setStatus(m); };
+const log = (m, cls = '') => { if (!/^\[Auto-engage\]/.test(m)) lastTouch = Date.now(); const d = el('div', { class: cls }, `${new Date().toLocaleTimeString()} ${m}`); $('log').prepend(d); if (!cls) setStatus(m); };
 async function crm(method, path, body) {
   const res = await fetch(cfg.crm.replace(/\/$/, '') + path, { method, cache: 'no-store', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + cfg.token }, body: body ? JSON.stringify(body) : undefined });
   const j = await res.json().catch(() => ({}));
@@ -134,6 +137,34 @@ async function loadCfg() {
   if (!cfg.token || !cfg.project) $('settings').open = true; else { await syncNow(); refreshTargets(); await resumePending(); await renderDone(); try { appCfg = await crm('GET', '/api/config'); } catch { /* the preview then has no dropdown lists */ } $('load').click(); /* show the list right away */ }
 }
 $('save').onclick = async () => { for (const k of ['crm', 'token', 'project', 'work', 'owner', 'pause']) cfg[k] = $(k).value.trim(); cfg.calIcs = $('calIcs').value.trim(); cfg.avail = $('avail').value; if (cfg.calIcs) { try { await chrome.permissions.request({ origins: [new URL(cfg.calIcs).origin + '/*'] }); } catch { /* shown when the calendar is read */ } } availCache = { at: 0, text: '' }; cfg.hideDone = $('hidedone').checked; cfg.autosave = $('autosave').checked; cfg.followup = $('followup').checked; cfg.deep = $('deep').checked; cfg.setup = $('setup').checked; await chrome.storage.local.set({ cfg }); log('Settings saved', 'ok'); $('load').click(); };
+
+// Chrome preserves chrome.storage.local through extension updates/reloads with the same ID,
+// but deletes it on uninstall. These backups carry only user settings (including credentials).
+$('exportSettings').onclick = async () => {
+  try {
+    const settings = await chrome.storage.local.get(['cfg', 'engageCfg']);
+    const backup = { format: 'skillbnk-extension-settings', version: 1, createdAt: new Date().toISOString(), settings };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = `skillbnk-extension-settings-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $('settingsBackupStatus').textContent = 'Backup downloaded. Keep it private; it contains credentials.';
+  } catch (e) { $('settingsBackupStatus').textContent = `Backup failed: ${e.message}`; }
+};
+$('importSettings').onclick = () => $('settingsFile').click();
+$('settingsFile').onchange = async (ev) => {
+  const file = ev.target.files?.[0]; if (!file) return;
+  try {
+    const backup = JSON.parse(await file.text());
+    if (backup?.format !== 'skillbnk-extension-settings' || backup?.version !== 1 || !backup.settings || typeof backup.settings !== 'object') throw new Error('This is not a supported skillBNK settings backup.');
+    const updates = {};
+    for (const key of ['cfg', 'engageCfg']) if (backup.settings[key] && typeof backup.settings[key] === 'object' && !Array.isArray(backup.settings[key])) updates[key] = backup.settings[key];
+    if (!Object.keys(updates).length) throw new Error('The backup contains no settings to restore.');
+    await chrome.storage.local.set(updates);
+    $('settingsBackupStatus').textContent = 'Settings restored. Reloading the extension panel…';
+    setTimeout(() => location.reload(), 500);
+  } catch (e) { $('settingsBackupStatus').textContent = `Restore failed: ${e.message}`; }
+  finally { ev.target.value = ''; }
+};
 
 $('load').onclick = async () => {
   try {
@@ -276,6 +307,7 @@ function startPrefetch() {
 
 async function researchOne(lead) {
   if (busy) { log('Another lead is running', 'err'); return false; }
+  if (typeof engUsesChatTab === 'function' && engUsesChatTab()) { log('Auto-engage is using the ChatGPT tab (no API key set). Stop it or add an API key to Auto-engage first, then run research.', 'err'); return false; }
   busy = true; const box = $('work-area'); box.replaceChildren(el('div', { class: 'card' }, `Researching ${lead.first_name} ${lead.last_name}…`));
   try {
     if (!cfg.token || !cfg.project) throw new Error('Add the CRM API key and the ChatGPT project link in Settings first.');
@@ -289,8 +321,8 @@ async function researchOne(lead) {
     }
     const detail = await crm('GET', `/api/leads/${lead.id}`);
     const chatLink = (detail.links || []).find((k) => k.kind === 'chatgpt' && /\/c\//.test(k.url))?.url;
-    let prompt; let chatUrl = cfg.project;
-    if (chatLink) {
+    const aim = await aiMode(); let prompt; let chatUrl = cfg.project;
+    if (chatLink && !aim.on) {
       // This lead already has its own chat: continue it and send only what is new.
       chatUrl = chatLink;
       prompt = `UPDATE ${new Date().toISOString().slice(0, 10)}. New since the last check: ${detail.lead.needs_review || 'no change flagged, this is a manual re-check'}.\n\n${findings[lead.id] || '(no extra findings)'}\n\nRe-assess this lead from the earlier research plus this update. Any draft you write follows this writing standard:\n${WRITING}\n\n${detail.lead.outreach_status === 'R' ? await availabilityBlock() + '\n\n' : ''} Answer in the same A to F format, but only say what changed. End with the same machine-readable json block as before, with research_summary updated.`;
@@ -299,16 +331,16 @@ async function researchOne(lead) {
     } else {
       ({ prompt } = await crm('GET', `/api/leads/${lead.id}/ai-prompt?machine=1`));
       // New chat: the rulebook goes first, in the same message (skip it if the project already holds it).
-      if (cfg.setup !== false) prompt = (await getSetup()).text + '\n\n' + prompt;
+      if (cfg.setup !== false || aim.on) prompt = (await getSetup()).text + '\n\n' + prompt;
       if (findings[lead.id]) prompt = prompt.replace('Anything else I noticed:', 'Anything else I noticed:\n' + findings[lead.id]);
     }
-    log(`Asking ChatGPT about ${lead.first_name} ${lead.last_name}…`);
+    log(aim.on ? `Researching ${lead.first_name} ${lead.last_name} with the ${aim.names} API (web search on, no ChatGPT tab)…` : `Asking ChatGPT about ${lead.first_name} ${lead.last_name}…`);
     liveAt(3, chatLink ? 'Opening this lead\'s saved ChatGPT chat and sending only what is new' : 'Opening a new chat in the ChatGPT project, pasting the rules and the lead prompt');
-    const tabId = await chatTab(chatUrl);
-    $('live-read').style.display = '';
+    const tabId = aim.on ? null : await chatTab(chatUrl);
+    $('live-read').style.display = aim.on ? 'none' : '';
     const manual = new Promise((res) => { manualResolve = res; });
     const pf = startPrefetch();
-    const r = await Promise.race([chrome.tabs.sendMessage(tabId, { type: 'ask', prompt }), manual]); manualResolve = null; $('live-read').style.display = 'none';
+    const r = aim.on ? await askModel(null, prompt, { web: true, label: `research ${lead.first_name} ${lead.last_name}` }).catch((e) => ({ ok: false, error: e.message })) : await Promise.race([chrome.tabs.sendMessage(tabId, { type: 'ask', prompt }), manual]); manualResolve = null; $('live-read').style.display = 'none';
     await pf; // the next lead's reading finishes before the follow-through below uses the same tabs
     if (!r?.ok) throw new Error(r?.error || 'No answer from ChatGPT');
     if (r.url && /\/c\//.test(r.url)) { try { await crm('POST', `/api/leads/${lead.id}/links`, { url: r.url, kind: 'chatgpt', label: 'ChatGPT research' }); log('ChatGPT chat link saved on the lead', 'ok'); } catch (e) { if (!/already added/i.test(e.message)) log('Could not save the ChatGPT chat link: ' + e.message, 'err'); } } else log('ChatGPT answered, but its chat link was not visible, so it was not saved', 'err');
@@ -317,7 +349,7 @@ async function researchOne(lead) {
     let data = extractJson(r.text);
     if (!data && cfg.autosave !== false) { // ChatGPT forgot the JSON block: ask for it once, by itself
       liveNote('The answer had no JSON block, asking ChatGPT for it');
-      try { const r2 = await chrome.tabs.sendMessage(tabId, { type: 'ask', prompt: 'Send ONLY the machine-readable json block for this lead, exactly as specified in the MACHINE BLOCK section. One code block tagged json and nothing else.' }); if (r2?.ok) { data = extractJson(r2.text); if (data) r.text += '\n\n' + r2.text; } } catch { /* shown below */ }
+      try { const r2 = await askModel(tabId, (tabId ? '' : 'Your previous answer was:\n' + String(r.text).slice(0, 9000) + '\n\n') + 'Send ONLY the machine-readable json block for this lead, exactly as specified in the MACHINE BLOCK section. One code block tagged json and nothing else.', { label: 'JSON block retry' }); if (r2?.ok) { data = extractJson(r2.text); if (data) r.text += '\n\n' + r2.text; } } catch { /* shown below */ }
     }
     if (!data) { liveEnd('ChatGPT gave no JSON block. Skipped, nothing saved.'); box.replaceChildren(card(lead, null, r)); box.scrollIntoView({ behavior: 'smooth', block: 'start' }); log('ChatGPT answered without the JSON block. Press "Ask ChatGPT for the JSON block" on the card.', 'err'); return false; }
     data = await polishDrafts(lead, data, tabId);
@@ -350,8 +382,8 @@ function card(lead, data, r) {
   const reaskBtn = el('button', { class: 'primary', onclick: async () => {
     reaskBtn.disabled = true; reaskBtn.textContent = 'Asking…';
     try {
-      const tabId = await chatTab(r.url && /\/c\//.test(r.url) ? r.url : cfg.project);
-      const r2 = await chrome.tabs.sendMessage(tabId, { type: 'ask', prompt: 'Send ONLY the machine-readable json block for this lead, exactly as specified in the MACHINE BLOCK section. One code block tagged json and nothing else.' });
+      const tabId = await chatTabIf(r.url && /\/c\//.test(r.url) ? r.url : cfg.project);
+      const r2 = await askModel(tabId, (tabId ? '' : 'Your previous answer was:\n' + String(r.text).slice(0, 9000) + '\n\n') + 'Send ONLY the machine-readable json block for this lead, exactly as specified in the MACHINE BLOCK section. One code block tagged json and nothing else.', { label: 'JSON block' });
       if (!r2?.ok) throw new Error(r2?.error || 'No answer');
       const d2 = extractJson(r2.text); if (!d2) throw new Error('Still no JSON block in the answer. Read the full answer below.');
       $('work-area').replaceChildren(card(lead, d2, { ...r2, text: r.text + '\n\n' + r2.text })); $('work-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
