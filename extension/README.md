@@ -30,6 +30,7 @@ Before asking ChatGPT, the extension reads: up to 4 pages of the lead's website 
 
 ## If something breaks
 ChatGPT changes its page now and then. If the message box or Send button is not found, only `chatgpt.js` needs a small fix.
+If LinkedIn reports that the extension cannot access page contents, open `chrome://extensions` > **skillBNK Research** > **Details** > **Site access**, allow `linkedin.com` (or all sites), then reload the extension. Auto-engage uses the browser's scripting permission to read the page; it does not proceed with likes or comments when page access is blocked.
 
 ## Do it on LinkedIn (v0.17.0, you press each button)
 Open **Do it on LinkedIn** under any lead. Nothing runs by itself, every action is for that one lead, and the CRM is written to only when the LinkedIn page proves it happened.
@@ -57,6 +58,8 @@ Open **Auto-engage** in the side panel and press **Start auto-engage**. Keep the
 ## 0.21.3: Auto-engage skips old, promo and sensitive posts before calling the AI/API, logs the reason and AI decision per lead, and uses comment-first behavior: no like unless a valid comment is ready, and the comment must be confirmed before a like is clicked. The 14-day post-age limit is stated accurately. Settings and engagement memory can be exported and restored across an uninstall/reinstall; the backup includes credentials and must be kept private.
 
 ## 0.21.4: lead selection paginates past already-checked CRM rows so they cannot block unchecked leads later in the list. The queue log reports how many rows were scanned and already checked today. Settings backup also keeps the daily-check memory and seen-post memory, so restoring it after reinstall avoids rechecking the same leads.
+
+## 0.21.5: request access for LinkedIn's base domain and subdomains, and replace Chrome's raw host-permission error with exact Site access instructions. No LinkedIn action runs when page injection is blocked.
 
 ## 0.21.1: fixed extension ID (manifest key) so updating from any folder keeps the saved settings; daily like/comment counts also read from the CRM; leads with nothing to engage with are not re-checked for 5 days; quick research only for leads that have a post; memory writes are safe; Start refuses while already running.
 

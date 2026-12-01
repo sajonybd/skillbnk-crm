@@ -16,7 +16,17 @@ async function openBg(url, o = {}) {
   await sleep(/linkedin/.test(key) ? 2500 + Math.random() * 2000 : 1200 + Math.random() * 900); // let the page draw
   return tab.id;
 }
-const runIn = async (tabId, func, args = []) => (await chrome.scripting.executeScript({ target: { tabId }, func, args }))[0]?.result;
+const runIn = async (tabId, func, args = []) => {
+  try { return (await chrome.scripting.executeScript({ target: { tabId }, func, args }))[0]?.result; }
+  catch (e) {
+    const tab = await chrome.tabs.get(tabId).catch(() => null); let host = '';
+    try { host = new URL(tab?.url || '').hostname; } catch { /* no URL to diagnose */ }
+    if (/(^|\.)linkedin\.com$/i.test(host) && /Cannot access contents|manifest must request permission|host permission/i.test(String(e.message || e))) {
+      throw new Error(`Chrome blocked access to ${host}. Open chrome://extensions, choose skillBNK Research > Details > Site access, allow linkedin.com (or all sites), then reload the extension. No page action was taken.`);
+    }
+    throw e;
+  }
+};
 const needSignIn = (url) => /\/(login|uas\/login|checkpoint|authwall)/i.test(url);
 
 // ── functions that run inside the LinkedIn page ──
