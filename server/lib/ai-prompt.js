@@ -138,7 +138,7 @@ export function buildSetup({ playbook }) {
 ${rules}
 === END OF RULEBOOK ===`;
   // A short code of the exact rulebook text: it changes whenever the rules change, so a chat that saw an older one can be updated.
-  const version = createHash('sha1').update(rules).digest('hex').slice(0, 8);
+  const version = createHash('sha1').update(rules + '\n' + SETUP_HEAD + '\n' + WRITING_TEXT).digest('hex').slice(0, 8); // covers the rulebook, the setup text (routes, qualification) and the writing standard, so any rule change makes old chats ask for the update
   return { prompt, chars: prompt.length, rules_source: source, version, writing: WRITING_VERSION };
 }
 

@@ -57,6 +57,10 @@ The importer understands the sheet's free-text columns, so a re-import brings th
 | Add a **new page** | new file in `public/js/views/` exporting `render(root, ctx)`, one line in `PAGES` in `public/js/app.js` |
 | Add a new API route | new file in `server/routes/`, one line in `server/app.js` |
 
+## Rules, prompts and how they stay in sync
+
+The writing, contact and qualification rules live in one folder, `rules/`. The CRM prompt, the Chrome extension, ChatGPT and the Claude skills all read from it. To change a rule: edit `rules/*.md`, run `npm run sync-rules` and `npm test`, push to `main`, reload the extension. Full architecture and the checklist are in [rules/README.md](rules/README.md).
+
 ## Layout
 
 ```
