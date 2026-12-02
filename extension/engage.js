@@ -261,6 +261,12 @@ async function pageEngagePost(spec) {
     if (key === spec.key) { box = a; likeBtn = b; break; }
   }
   if (!box) return { ok: false, why: 'The post is no longer on the page' };
+  if (spec.verify) { // read-only check after a slow answer: did the like and the comment go through? (the post was NOT liked when the AI looked at it)
+    const probe = String(spec.comment || '').replace(/\s+/g, ' ').slice(0, 40);
+    const unsent = [...document.querySelectorAll('[role="textbox"][contenteditable="true"]')].some((x) => probe && (x.innerText || '').replace(/\s+/g, ' ').includes(probe));
+    const shown = !!probe && !unsent && (document.body.innerText || '').replace(/\s+/g, ' ').includes(probe);
+    return { ok: true, verifyOnly: true, liked: !!spec.like && isLiked(likeBtn), commented: shown };
+  }
   const res = { ok: true, liked: false, alreadyLiked: isLiked(likeBtn), commented: false };
   box.scrollIntoView({ block: 'center' }); await sleep(800);
   if (spec.comment) {
@@ -387,7 +393,7 @@ async function engageBatch(c, gen) {
     engCheck(gen);
     if (!inWorkingWindow(new Date(), c)) { elog('working hours ended, stopping this round'); break; }
     if ((await actCount('linkedin_like')) >= c.maxLikes && (await actCount('linkedin_comment')) >= c.maxComments) { elog('both daily limits reached', 'ok'); break; }
-    let step = 'Reading the CRM record';
+    let step = 'Reading the CRM record'; let act = null; // act = what is being done on the page right now (used to check the post after a slow answer)
     try {
       const detail = await crm('GET', `/api/leads/${lead.id}`); const L = detail.lead || lead; const acts = detail.activities || [];
       const engagedToday = acts.filter((a) => /^linkedin_(like|comment)$/.test(a.type) && /automatically/i.test(a.note || '') && new Date(a.created_at).toLocaleDateString('en-CA') === today);
@@ -441,6 +447,7 @@ async function engageBatch(c, gen) {
       engAlive(gen);
       step = 'Liking and commenting on the page';
       await chrome.tabs.update(tabId, { active: true }).catch(() => {}); // a hidden tab is throttled by Chrome and the page script then runs far too slowly
+      act = { tabId, post, d, j, snippet };
       const res = await withTimeout(runIn(tabId, pageEngagePost, [{ key: post.key, like: d.like, comment: d.comment, dry: false }]), 150000, 'Liking and commenting on the page');
       if (!res || res.signin) throw Object.assign(new Error('LinkedIn asks you to sign in'), { fatal: true });
       if (res.trouble) throw Object.assign(new Error('LinkedIn showed a warning after the action'), { fatal: true, pause: true });
@@ -455,11 +462,28 @@ async function engageBatch(c, gen) {
         if (choice === 'stop') throw new Error('Stopped by you');
         if (choice === 'retry') { await engUnmark(marked); li--; continue; }
       } else engRow(lead, `${res.liked ? 'liked' : ''}${res.liked && res.commented ? ' and ' : ''}${res.commented ? 'commented: "' + d.comment + '"' : ''}${noCom ? ' · no comment: ' + noCom : ''} · logged in the CRM`, noCom ? 'muted' : 'ok');
+      elog(`${firstOf(lead)}: ${res.liked ? 'liked' : ''}${res.liked && res.commented ? ' and ' : ''}${res.commented ? 'commented' : ''}${!res.liked && !res.commented ? 'nothing went through' : ''} · logged in the CRM`, res.liked || res.commented ? 'ok' : '');
       handled++; stalls = 0; refreshTargets(); engToday();
       await engHuman(12000, 40000, gen);
     } catch (e) {
       if (/Stopped by you/.test(e.message)) throw e;
       if (e.pause) { await engPause(e.message); throw e; }
+      if (step === 'Liking and commenting on the page' && /did not answer in \d+s/.test(String(e.message)) && act) {
+        // The page script can finish AFTER the 150 s timeout (a background tab runs its timers very slowly). The comment is then on LinkedIn but was never logged. Check the post and log what is really there.
+        elog(`${firstOf(lead)}: the page answered too slowly, checking the post to see what went through`, '');
+        let v = null;
+        for (let t = 0; t < 5 && !v; t++) {
+          try { await sleep(t ? 45000 : 20000); engCheck(gen); const r2 = await withTimeout(runIn(act.tabId, pageEngagePost, [{ key: act.post.key, like: act.d.like, comment: act.d.comment, verify: true }]), 60000, 'Checking the post'); if (r2 && r2.ok && (r2.liked || r2.commented)) v = r2; } catch (e2) { if (/Stopped by you/.test(e2.message)) throw e2; }
+        }
+        if (v) {
+          const ref = act.post.link ? act.post.link : `post starting: ${act.snippet}`;
+          if (v.liked) { await crm('POST', `/api/leads/${lead.id}/activities`, { type: 'linkedin_like', note: `Liked their post automatically (found on the page after a slow answer): ${act.snippet}. [post:${act.post.key}]` }); await actBump('linkedin_like'); }
+          if (v.commented) { await crm('POST', `/api/leads/${lead.id}/activities`, { type: 'linkedin_comment', note: `Comment posted automatically (found on the page after a slow answer): "${act.d.comment}" | Post: ${ref} | Why: ${act.j?.reason || act.j?.topic || 'relevant'}. [post:${act.post.key}]` }); await actBump('linkedin_comment'); }
+          engRow(lead, `${v.liked ? 'liked' : ''}${v.liked && v.commented ? ' and ' : ''}${v.commented ? 'commented' : ''} (LinkedIn answered slowly, found on the page and logged in the CRM)`, 'ok');
+          elog(`${firstOf(lead)}: ${v.liked ? 'liked' : ''}${v.liked && v.commented ? ' and ' : ''}${v.commented ? 'commented' : ''} found on the page and logged in the CRM`, 'ok');
+          handled++; refreshTargets(); engToday(); continue;
+        }
+      }
       if (step === 'Liking and commenting on the page' && /did not answer in \d+s/.test(String(e.message)) && ++stalls < 3) { // one slow page should not stop the whole run; three in a row still stops it
         engRow(lead, `skipped: LinkedIn did not answer in time (${stalls} of 3 in a row). Look at the post by hand.`, 'err');
         if (c.live) await crm('POST', `/api/leads/${lead.id}/activities`, { type: 'note', note: 'Auto-engage skipped this lead: the LinkedIn page did not answer in time while liking or commenting. Check the post by hand before trying again; a comment may or may not have gone through.' });
