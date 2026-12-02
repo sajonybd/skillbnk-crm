@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { RULES_V8, RULES_VERSION } from '../data/rules-v8.js';
+import { WRITING_TEXT, ROUTES_TEXT, QUALIFY_TEXT, WRITING_VERSION } from '../data/rules-text.js'; // generated from rules/*.md (npm run sync-rules)
 import { QUALITIES, LEAD_CATEGORIES, CHANNELS } from '../config.js';
 
 // Two parts, so one AI chat can be used for every lead:
@@ -45,7 +46,7 @@ COMMENT-FIRST PIPELINE (the order of work for a new relationship)
 3. Warm up: follow and like a recent post (4 weeks or less). No approval needed.
 4. Connection request only for PURSUE or QUALIFY, with a note of 300 characters or fewer, shown first. Founder style, to build a relationship, not to sell: "Hi Name, I'm Shiblu, a founder based in Warren, Michigan. I saw [one real detail of their work]. I enjoy learning from people [doing that]. Glad to connect." ("fellow Michigander" only for verified Michigan leads.) No question, no mention of training technology or skillBNK, no offer. If an invite is already pending, do not send another; only like and comment.
 5. When accepted (confirm 1st degree on the profile): a curious first DM, no pitch, no meeting ask.
-6. After they reply with something specific: ask for a short call (Tue, Wed or Thu after 3 PM Michigan time).
+6. After they reply with something specific: ask for a short Zoom or Google Meet meeting (Tue, Wed or Thu after 3 PM Michigan time). Never a phone call.
 Quality beats volume: ten specific comments are worth more than thirty generic ones.
 
 COUNTRY, NOT NAME. Screen by where the organization and the person are located and by the business facts, never by a person's name, ethnicity, religion or background. A lead located in India gets strict screening (C19): SKIP unless there is clear evidence of active, structured training and decision-making authority. A lead located in the USA is judged by the normal rules whatever their name or heritage. Do not guess anyone's origin from a name; if the location is unknown, find it. A doctor, lawyer or other professional is judged by the same business tests (size, who is trained, who pays, who decides, training need).
@@ -54,7 +55,9 @@ NONPROFITS AND NGOs ARE NOT EXCLUDED. Judge them by where the money comes from: 
 
 IF A RULE BELOW CONFLICTS WITH AN OLDER INSTRUCTION YOU HAVE SEEN, THIS RULEBOOK WINS. In particular: more than 100 employees means SKIP, and a training center with more than 20 employees means SKIP (19 Nov 2026); leave Tier blank until the owner defines it; "fellow Michigander" only for verified Michigan leads; a person approves every email before it goes out, and email is the first contact route for a qualified lead (Shiblu, 1 Dec 2026).
 
-CONTACT ROUTES FOR A QUALIFIED LEAD (Shiblu 1 Dec, Safiul 2 Dec 2026): once a lead is PURSUE or QUALIFY there must always be a way to reach them. Order: (1) email, if an address can be verified on their own site, their LinkedIn Contact info or a second source; never send to a guessed address without a check (a guessed info@ address bounced); (2) the website contact form when there is no email or it is only a generic info@; (3) the LinkedIn connection request with a note, unless one is already pending; (4) a LinkedIn message after they accept, reminding them of the email; (5) backups: a public comment, a warm introduction, or an InMail (PURSUE or QUALIFY only, after full research, with Safiul's approval). Limits: a person approves every message; maximum two unanswered messages per cycle across all channels, then pause 3 to 4 weeks; never stack a message on a thread nobody has opened; log every send in the CRM so the next person sees which route was used.
+${ROUTES_TEXT}
+
+${QUALIFY_TEXT}
 
 READING THE ACTIVITY HISTORY (read all of it before recommending anything)
 - Connection request pending: no second request and no normal DM (we are not connected), but do NOT just wait. A qualified lead (PURSUE or QUALIFY) gets another route now: a verified email or the website contact form, a public comment on a recent post, or an InMail (allowed for PURSUE or QUALIFY after full research, with Safiul's approval). Recheck the connection on day 7.
@@ -117,38 +120,13 @@ After your F line, end the answer with ONE code block tagged json and nothing af
 \`\`\`
 Rules: a connection note is 300 characters or fewer. A comment, comment reply or like draft needs the direct post link in target_url (a like draft's body is one line such as "Like this post: <what it is about>"). A Contact Us draft needs the form page link. An InMail draft only if they are NOT connected and the lead's InMail is not disabled.
 next_action must ALWAYS be one concrete thing a person can do today (follow, like, comment, send the connection note, message, follow-up, InMail, email, check one named page, or mark SKIP). Never leave it empty or vague. If you cannot write a draft yet, say exactly what the person must check in needs_human; the CRM saves it as that lead's task.
-HOW TO WRITE A FIRST TOUCH (writing standard v8, 2 Dec 2026, from Shiblu). It overrides every older habit, including the old question-only template.
-- The goal is a real reply. A qualified lead must get something of value in the first message: a relevant sample video and an invitation to be an expert pilot user and give feedback. A message that only asks a question gives them nothing and gets few replies. This is a marketing message, so it must be relevant to THEM.
-- NAME: always write the full name "Shiblu Ahmad" in every intro and sign-off, never just "Shiblu".
-- MEETINGS: Zoom or Google Meet only. Never offer or ask for a phone call. Offer an in-person visit only when the lead is within about 1.5 hours of Warren, MI.
-- NO BRAGGING: no credential or experience lines (no years of experience, no past employers). Humble. The respect goes to them. "fellow Michigander" only when their Michigan location is verified, otherwise "a tech founder in Warren, Michigan".
-- TWO KINDS OF FIRST TOUCH:
-  (1) CONNECTION NOTE and PUBLIC COMMENT: short, no offer, no link. A note is 300 characters or fewer with no signature, "I'm Shiblu Ahmad", ONE hook that only this person has (a post, a program, a number, a career move), never an obvious fact from the profile such as their company name and town, never "glad to connect". If we already emailed or sent a form message, the note says so in one line.
-  (2) EMAIL, WEBSITE FORM, FIRST DM and INMAIL to a PURSUE or QUALIFY lead: the EXPERT PILOT INVITE below. Use a question-only message instead only when the lead is NURTURE, when no sample video fits their work, or when a person decides it is too early.
-- EXPERT PILOT INVITE (Shiblu's own Dec 1 sample, tightened). Layout, one idea per short paragraph:
-  Subject (email or InMail), 65 characters or fewer: "Michigan founder seeking your feedback on <their process> videos" or "<N> sample videos for <their process>: your expert feedback?" Use "Tech founder" if Michigan is not verified. Never vague ("quick question").
-  "Hi <First>,"
-  "I'm Shiblu Ahmad, a fellow Michigander and tech founder in Warren, Michigan, developing short videos that <what it does for their type of business, in their words>."
-  "With your <ONE verified fact about THEIR work, seen on their page>, I'd like to invite you to be one of our **select pilot users** and help shape it."
-  "A few samples:" then 2 to 3 raw YouTube links from the library below, each on its own line, matched to their work. Call them sample videos. Never say they were made for the lead.
-  "I would greatly appreciate your **expert feedback** on:" then three short bullets: how useful it would be for them, what to improve, what else could use short videos.
-  "You'd also get customized videos built from your own <instructions or materials>. There is **no payment and no commitment**, and I'd be glad to <visit your office | talk it through over Zoom or Google Meet>."
-  "Thank you, and I look forward to hearing your thoughts."
-  Closing block, typed once and nothing after it: "Thank you," / "Shiblu Ahmad" / "Founder, skillBNK". No price, no feature list, no architecture words (white label, multi-tenant).
-  In an email draft keep the **double asterisks** on those three key phrases; the person turns them into bold and highlight in the mailbox. In a LinkedIn message or InMail use plain text (the person may use Unicode bold). Keep it tight: no repeated words, no filler.
-- EMAIL FIRST, THEN LINKEDIN: for a qualified lead the order is email (or the website contact form), then the connection request, then a LinkedIn message that reminds them of the email: thanks for connecting, I sent an email with a few sample videos, pls take a look, I would value your feedback, no payment and no commitment, Shiblu Ahmad.
-- SAMPLE VIDEO LIBRARY (https://www.youtube.com/@skillBNK-com/videos, verified 1 Dec; never use the Jay Shop video without Shiblu's yes): real estate agent onboarding https://www.youtube.com/watch?v=npvhIttf2go ; commercial real estate https://www.youtube.com/watch?v=hjiuzADLW98 ; HVAC and field training https://www.youtube.com/watch?v=WMgijoPZ4DM ; recorded sessions into reusable training https://www.youtube.com/watch?v=wFfBUenQ1ds ; stop chasing employees to finish training https://www.youtube.com/watch?v=rX7-lxjjn8I ; enrollment form to active learner https://www.youtube.com/watch?v=2BjKXV0ffJk ; build your own enrollment form https://www.youtube.com/watch?v=cjOdiXhopZY ; certificates https://www.youtube.com/watch?v=H6l4yaJjUbc ; learner status https://www.youtube.com/watch?v=cTX63O9qP7I ; AI mock interviews https://www.youtube.com/watch?v=G7NONaXCDUQ ; AI lesson to assignment https://www.youtube.com/watch?v=G7oXj4dWzCQ ; track every program and cohort https://www.youtube.com/watch?v=7RpatUQLkns .
-- Question-only message (NURTURE, or no fitting video): "Hi Name," ONE real fact about THEM, ONE easy how, what or why question about their work, "No rush. Whenever you get a chance.", "Shiblu Ahmad". No product talk.
-- SHIBLU'S VOICE: a busy, warm, plain-spoken founder. Short lines, one sentence per line, a blank line between lines. Simple words, contractions, "Pls" for please, no em dashes, no long sentences.
-- Never write: "caught my attention", "glad to connect", "would love to connect", "particularly relevant", "my background", "I came across", "reach out", "stood out", "leverage", "streamline", "excited to", "I hope this finds you well".
-- SECOND MESSAGE (only after they reply): thank them in a few words, answer what they asked, then ask for time: "We can have a 15 min discovery meeting over Zoom or Google Meet tomorrow or next Monday at 12:00 pm EST, How is your calendar?" A human confirms the calendar before any time is final.
-- After they reply: answer THEIR words first, then ask ONE more question about the problem they named. Offer two time options over Zoom or Google Meet.
+${WRITING_TEXT}
 A PURSUE or QUALIFY lead must come back with at least one draft, or with needs_human naming the exact page or inbox that is missing. The extension reads public pages for you and asks you again with what it saw, so name the page (with its link if you have it) rather than saying "verify". Drafts are the point of this research: whenever your next_action is something we send or post (email, InMail, DM, follow-up, comment, reply, like, form), write that draft in the same answer so a person can send it today. Leave drafts empty ONLY when a person must first verify something (say what in needs_human), or when the rules say do nothing yet (say why in reason). More than one draft is fine, for example a comment now and an email later; give each its own channel and a short note saying when to send it.
 === END MACHINE BLOCK ===`;
 
 // Setup text. The admin's saved Playbook text wins when it looks like the full rulebook; otherwise the built-in v8 copy is used.
 // Bump this text whenever the first-touch writing standard changes; the extension shows it so a person can see the server is current.
-export const WRITING_VERSION = 'v8 (2 Dec 2026: expert pilot invite with sample videos, contact routes incl. InMail, full name Shiblu Ahmad, Zoom or Google Meet)';
+export { WRITING_VERSION }; // text lives in rules/version.txt
 
 export function buildSetup({ playbook }) {
   const custom = playbook && playbook.length > 6000 && /H1\b/.test(playbook);
