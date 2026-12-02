@@ -11,7 +11,7 @@ const BUTTONS = {
   reply: [['sent', 'I replied', 'primary', { kind: 'reply' }], ['snooze', 'Later', ''], ['nurture', 'Nurture', '']],
   first_message: [['sent', 'First message sent', 'primary', { kind: 'first_message' }], ['snooze', 'Later', '']],
   followup: [['sent', 'Follow-up sent', 'primary', { kind: 'followup' }], ['replied', 'They replied', ''], ['seen', 'Seen, no reply', ''], ['snooze', 'Later', '']],
-  last_followup: [['sent', 'Last follow-up sent', 'primary', { kind: 'last_followup' }], ['replied', 'They replied', ''], ['nurture', 'Nurture', '']],
+  last_followup: [['nurture', 'Pause: move to Nurture', 'primary'], ['replied', 'They replied', '']],
   email: [['sent', 'Email sent', 'primary', { kind: 'email' }], ['accepted', 'They accepted', ''], ['snooze', 'Later', '']],
   check_invite: [['accepted', 'Accepted', 'primary'], ['pending', 'Still pending', ''], ['snooze', 'Later', '']],
   scheduled: [['sent', 'Message sent', 'primary', { kind: 'followup' }], ['replied', 'They replied', ''], ['accepted', 'Accepted', ''], ['snooze', 'Later', '']],

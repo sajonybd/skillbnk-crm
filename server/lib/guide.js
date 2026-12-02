@@ -54,29 +54,29 @@ export function guideOf(l, { fit, counts = {}, today, rules, meetings = [] }) {
         how: ['Open the lead on LinkedIn and read the whole conversation (regular inbox and Sales Navigator).', 'Answer what they actually said, in two or three short sentences, and ask one easy question.', 'If they said something specific about their training, you may offer the window: Tuesday, Wednesday or Thursday after 3 PM Michigan time (state the time zone). Never name an exact time before someone checks the calendar.', 'After sending, press the button on the Plan page or log a DM.'],
         dont: ['Do not pitch skillBNK yet.', 'Do not say "next week" without naming days.'] },
       first_message: { action: 'Send the first message (they accepted)', channel: 'LinkedIn message',
-        how: ['Read their profile, recent posts and website again for one real fact.', 'Write two or three short sentences: that one fact, then one open question about how they train people today.', 'Show the question to Safiul or the CEO first if it is not already approved.', 'Send it from LinkedIn, then log a DM.'],
-        dont: [NO_PITCH, 'No meeting request in a first message.'] },
+        how: ['Read the thread and the CRM history first. If an email already went out, remind them of it; if not, this is the expert pilot invite.', 'Name one verified fact about them, give two or three sample videos from the library, and ask for their expert feedback. Say there is no payment and no commitment.', 'Show it to Safiul or the CEO first if it is not already approved.', 'Send it from LinkedIn, then log a DM.'],
+        dont: ['No question-only message when a sample video fits.', 'No phone call: offer Zoom or Google Meet (or a visit if they are near Warren).'] },
       followup: { action: 'Send a follow-up message with a new angle', channel: 'LinkedIn message',
         how: ['Read the whole conversation first.', 'Write something new: a useful fact, a different question or a comment on their latest post. Not "just checking in".', 'Send it and log a DM.'],
         dont: ['Two unanswered messages is the limit. After that, stop.'] },
-      last_followup: { action: 'Send the last follow-up, then stop', channel: 'LinkedIn message',
-        how: ['Send one short, friendly message with a fresh reason to talk.', 'Log it. Then pause 3 to 4 weeks; only like or comment on their posts in between.'],
+      last_followup: { action: 'Two unanswered: pause 3 to 4 weeks', channel: 'LinkedIn',
+        how: ['Check the thread and the email log: two unanswered messages across all channels is the limit.', 'Press Nurture. Only like or comment on their posts in between, then try again with a new reason.'],
         dont: ['No third message in this round.'] },
       check_invite: { action: 'Check if the invite was accepted', channel: 'LinkedIn',
-        how: ['LinkedIn > My Network > Manage > Sent. See if the invite is still pending.', 'Accepted: press Accepted on the Plan page, then send the first message.', 'Still pending: do nothing today and press Pending. The CRM checks again later.'],
-        dont: ['Do not message someone who has not accepted.'] },
-      email: { action: 'Day-8 email is due, but it is NOT approved yet', channel: 'Email',
-        how: ['Ask Safiul or the CEO before sending any cold email (rule H20).', 'If you are told no, press Snooze and keep to LinkedIn: like or comment on a recent post.'],
-        dont: ['Do not email without a yes.'] },
+        how: ['LinkedIn > My Network > Manage > Sent. See if the invite is still pending.', 'Accepted: press Accepted on the Plan page, then send the LinkedIn reminder about the email.', 'Still pending: do not send a second request. Use the other routes (email, website form, public comment, warm intro, InMail for PURSUE or QUALIFY with Safiul\'s approval) and press Pending.'],
+        dont: ['Do not send a second connection request.', 'Do not stack messages on a thread they have not seen.'] },
+      email: { action: 'Send the expert pilot invite email (email is the first route)', channel: 'Email',
+        how: ['Open the draft in the Drafts tab (or write it to rules/writing.md v8). Test the address first.', 'A person approves the exact text, sends it from hello@skillbnk.com with Shiblu in Bcc, then logs it.', 'Next: LinkedIn reminder once they accept. No answer after two messages: pause 3 to 4 weeks.'],
+        dont: ['Do not send without approval.', 'Do not email twice before they answer the first.'] },
       no_email: { action: 'No email route: engage on LinkedIn instead', channel: 'LinkedIn',
-        how: ['Comment on one recent post with a real view, not praise.', 'Do not use a website form without the owner\'s yes (H20).'], dont: [] },
+        how: ['Use the website Contact Us form (a person approves the text), then the connection note.', 'Backups: a public comment with a real view, a warm intro, or an InMail for PURSUE or QUALIFY leads after full research and Safiul\'s approval.'], dont: ['Do not stack messages on a thread they have not seen.'] },
       research: { action: 'Find a way to reach this person', channel: 'research',
         how: ['Check LinkedIn profile, company page and website for a contact route.', 'Write what you found in Notes.'], dont: [] },
       scheduled: { action: 'Do the planned follow-up', channel: '',
         how: [`Planned note: ${s.detail}`, 'Read the lead\'s history first, do it, then log what you did.'], dont: [] },
     };
     const m = map[s.kind] || map.scheduled;
-    if (real && ['check_invite', 'no_email'].includes(s.kind)) m.how = [...m.how, 'InMail is allowed only for PURSUE or QUALIFY leads after full research, and a free message is preferred. Ask Safiul first.'];
+    if (real && ['check_invite', 'no_email'].includes(s.kind)) m.how = [...m.how, 'InMail is allowed only for PURSUE or QUALIFY leads after full research. Ask Safiul first.'];
     return g({ kind: s.kind, ...base, ...m });
   }
 

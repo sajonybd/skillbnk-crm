@@ -1,4 +1,5 @@
-// The follow-up plan from the playbook (day 0 invite, day 7 check, day 8 email, day 7/14 after the first message).
+// The follow-up plan (rules/routes.md): email first when the address is verified (due the day the invite goes out), day 7 invite check,
+// first message after they accept, one follow-up, then pause 3 to 4 weeks (two unanswered messages is the limit).
 // Given a lead, says what the next step is and when it is due. Returns null when nothing is needed.
 //
 // Every step has a `kind` (what sort of job it is), a short `verb` (what to do, in plain words) and a
@@ -18,7 +19,7 @@ export const KINDS = {
   scheduled:     { verb: 'Do the planned follow-up',                  rank: 5 },
   no_email:      { verb: 'No email: comment on a post or use the website form', rank: 6 },
   research:      { verb: 'Find a way to reach them',                  rank: 7 },
-  last_followup: { verb: 'Send the last follow-up, then stop',        rank: 8 },
+  last_followup: { verb: 'Two unanswered: pause 3 to 4 weeks',        rank: 8 },
 };
 
 // A planned step the person wrote in the lead ("Check acceptance…", "Find contact path…") is classified by its words.
@@ -48,13 +49,16 @@ export function nextStep(l, today, rules = DEFAULT_RULES) {
   if (planned) steps.push(planned);
   if (l.invite_sent_date && !l.accepted_date) {
     const email = l.email && l.email_status && /verified|valid/i.test(l.email_status);
-    steps.push({ due: addDays(l.invite_sent_date, rules.invite_check_day), kind: 'check_invite', detail: 'If still pending, do not message', reason: `Day ${rules.invite_check_day} after invite` });
-    steps.push({ due: addDays(l.invite_sent_date, rules.email_day), kind: email ? 'email' : 'no_email', detail: email ? 'Verified address. Then withdraw the stale invite' : 'No verified email', reason: `Day ${rules.email_day} after invite` });
+    steps.push({ due: addDays(l.invite_sent_date, rules.invite_check_day), kind: 'check_invite', detail: 'If still pending: no second request. Use the email, website form or InMail route', reason: `Day ${rules.invite_check_day} after invite` });
+    // Email first: a verified address is due the day the invite went out. Without one, the next route is the website form.
+    steps.push(email
+      ? { due: l.invite_sent_date, kind: 'email', detail: 'Verified address: the expert pilot invite email with sample videos (test the address first)', reason: 'Email first: verified address' }
+      : { due: addDays(l.invite_sent_date, rules.email_day), kind: 'no_email', detail: 'No verified email: website contact form, then InMail or a warm intro (PURSUE or QUALIFY only)', reason: `Day ${rules.email_day} after invite` });
   }
-  if (l.accepted_date && !l.first_dm_date) steps.push({ due: l.accepted_date, kind: 'first_message', detail: 'One observation, one peer-level question', reason: 'Accepted, no message yet' });
+  if (l.accepted_date && !l.first_dm_date) steps.push({ due: l.accepted_date, kind: 'first_message', detail: 'Remind them of the email (or send the pilot invite if none went out): sample videos and a request for expert feedback', reason: 'Accepted, no message yet' });
   if (l.first_dm_date) {
-    steps.push({ due: addDays(l.first_dm_date, rules.followup1_day), kind: 'followup', detail: 'New angle, not "just checking in"', reason: `No reply ${rules.followup1_day} days after first message` });
-    steps.push({ due: addDays(l.first_dm_date, rules.followup2_day), kind: 'last_followup', detail: 'Two unanswered messages is the limit', reason: `No reply ${rules.followup2_day} days after first message` });
+    steps.push({ due: addDays(l.first_dm_date, rules.followup1_day), kind: 'followup', detail: 'New angle, not "just checking in". This is the second message; then pause', reason: `No reply ${rules.followup1_day} days after first message` });
+    steps.push({ due: addDays(l.first_dm_date, rules.followup2_day), kind: 'last_followup', detail: 'Two unanswered messages is the limit: no third message. Move to Nurture and check back in 3 to 4 weeks', reason: `No reply ${rules.followup2_day} days after first message` });
   }
   // The most recent step that has come due.
   // Steps worked out from dates (day 7 check, day 8 email, day 7/14 follow-ups) are finished once someone has done a step on or after their due date.
