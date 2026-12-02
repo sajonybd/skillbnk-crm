@@ -7,6 +7,23 @@ const CH = { linkedin_dm: 'LinkedIn message', linkedin_inmail: 'InMail', linkedi
 const REVIEW = { draft: ['Draft', ''], submitted: ['Waiting for CEO', 'amber'], approved: ['Approved', 'green'], changes: ['Changes requested', 'red'] };
 const GATED = ['linkedin_dm', 'linkedin_inmail', 'email', 'website_contact'];
 
+// Email drafts mark bold with **double asterisks**. These turn that text into HTML for the preview and for "Copy for email".
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const linkify = (t) => t.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
+export function emailHtml(text) {
+  const inline = (line) => linkify(esc(line)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  // One <p> per paragraph, one <br> per line, so each YouTube link stays on its own line.
+  return String(text).split(/\n{2,}/).map((para) => '<p style="margin:0 0 12px">' + para.split('\n').map(inline).join('<br>') + '</p>').join('');
+}
+async function copyEmail(d, text) {
+  const html = emailHtml(text);
+  const plain = String(text).replace(/\*\*/g, '');
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]);
+    toast('Email copied with bold');
+  } catch { await copyText(plain); }
+}
+
 // One draft card. Used by the Draft ready tab and the lead panel. The CRM never sends: a person sends, then presses Mark sent.
 export function draftCard(d, { onChange = () => {}, showLead = false, ctx } = {}) {
   const ready = d.status === 'ready';
@@ -15,6 +32,18 @@ export function draftCard(d, { onChange = () => {}, showLead = false, ctx } = {}
   const text = d.channel === 'email' && d.subject ? `Subject: ${d.subject}\n\n${d.body}` : d.body;
   const body = h('textarea', { rows: Math.min(12, Math.max(4, d.body.split('\n').length + 1)), disabled: !ready });
   body.value = d.body;
+  const isEmail = d.channel === 'email';
+  const preview = h('div', { class: 'card', style: 'margin-top:6px;padding:10px;background:#fafbff;font-size:14px;line-height:1.45' });
+  const drawPreview = () => { preview.innerHTML = emailHtml(body.value); };
+  drawPreview();
+  if (isEmail) body.addEventListener('input', drawPreview);
+  const makeBold = () => {
+    const a = body.selectionStart, z = body.selectionEnd;
+    if (a === z) { toast('Select the words to make bold first', true); return; }
+    const sel = body.value.slice(a, z);
+    const wrapped = /^\*\*.*\*\*$/s.test(sel) ? sel.slice(2, -2) : '**' + sel + '**';
+    body.setRangeText(wrapped, a, z, 'select'); drawPreview();
+  };
   const act = async (fn, msg) => { try { await fn(); if (msg) toast(msg); } catch (e) { toast(e.message, true); } onChange(); };
   const saveEdit = () => act(() => api('PATCH', `/api/leads/drafts/${d.id}`, { body: body.value }), 'Draft saved (approval cleared)');
   return h('div', { class: 'card', style: 'padding:12px;margin-bottom:10px' },
@@ -27,7 +56,9 @@ export function draftCard(d, { onChange = () => {}, showLead = false, ctx } = {}
       d.status === 'sent' && d.replied_at ? h('span', { class: 'chip noav green' }, 'Replied') : null,
       h('span', { class: 'muted' }, `by ${d.created_name || '?'} · ${timeAgo(d.created_at)}`)),
     d.channel === 'email' && d.subject ? h('div', { style: 'margin-top:6px' }, h('b', null, 'Subject: '), d.subject) : null,
+    isEmail && ready ? h('div', { class: 'row', style: 'margin-top:6px;gap:6px;align-items:center' }, h('button', { class: 'btn small', title: 'Bold the selected words (adds ** around them)', style: 'font-weight:700', onclick: makeBold }, 'B'), h('span', { class: 'muted' }, 'Select words, press B. **words** = bold in the email.')) : null,
     h('div', { style: 'margin-top:6px' }, body),
+    isEmail ? h('div', { style: 'margin-top:6px' }, h('div', { class: 'muted' }, 'Email preview'), preview) : null,
     d.note ? h('div', { class: 'muted', style: 'margin-top:4px' }, 'Note: ' + d.note) : null,
     d.review_status === 'changes' && d.review_note ? h('div', { class: 'card', style: 'margin-top:6px;padding:8px;border-left:3px solid #e5484d' }, h('b', null, 'CEO asked for changes: '), d.review_note) : null,
     d.evidence ? h('div', { class: 'muted', style: 'margin-top:4px' }, 'Confirmation: ' + d.evidence) : null,
@@ -38,7 +69,8 @@ export function draftCard(d, { onChange = () => {}, showLead = false, ctx } = {}
       return url && label ? h('div', { style: 'margin-top:6px' }, missing ? h('span', { class: 'chip noav', style: 'margin-right:6px' }, 'No post link yet') : null, h('a', { class: 'btn small', href: /^https?:/i.test(url) ? url : 'https://' + url, target: '_blank', rel: 'noopener' }, icon('link', 14), label)) : null;
     })(),
     ready ? h('div', { class: 'row', style: 'margin-top:8px;gap:6px;flex-wrap:wrap' },
-      h('button', { class: 'btn small', onclick: () => { copyText(text); toast('Draft copied'); } }, icon('copy', 14), 'Copy'),
+      isEmail ? h('button', { class: 'btn small primary', title: 'Copies the email with bold and one link per line. Paste it into the mailbox.', onclick: () => copyEmail(d, body.value) }, icon('copy', 14), 'Copy for email') : null,
+      h('button', { class: 'btn small', onclick: () => { copyText(isEmail && d.subject ? `Subject: ${d.subject}\n\n${body.value}` : body.value); toast('Draft copied'); } }, icon('copy', 14), isEmail ? 'Copy plain' : 'Copy'),
       h('button', { class: 'btn small', onclick: saveEdit }, 'Save edit'),
       // Step 1: send to the CEO. Step 2 (CEO only): approve or ask for changes with a comment.
       ['draft', 'changes'].includes(d.review_status) ? h('button', { class: 'btn small', onclick: () => act(() => api('POST', `/api/leads/drafts/${d.id}/submit`, {}), 'Sent to the CEO for approval') }, d.review_status === 'changes' ? 'Send to CEO again' : 'Send to CEO') : null,
