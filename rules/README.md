@@ -8,6 +8,7 @@ Edit the files in this folder. Nothing else holds a second copy by hand.
 | routes.md | How to contact a qualified lead (email, form, connection, InMail) | CRM setup prompt |
 | qualification.md | Fit, established-company and core-business tests | CRM setup prompt |
 | email-draft.md | Details behind writing.md (meetings, output format, checks) | Claude skills |
+| qualification-details.md | Booking-link step, three-offer package, Quick Skill link, Gary-type questions | Claude skills |
 | version.txt | One line shown in the extension so a stale copy is visible | CRM and extension |
 
 ## When a rule changes or is added
