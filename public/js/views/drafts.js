@@ -15,6 +15,28 @@ export function emailHtml(text) {
   // One <p> per paragraph, one <br> per line, so each YouTube link stays on its own line.
   return String(text).split(/\n{2,}/).map((para) => '<p style="margin:0 0 12px">' + para.split('\n').map(inline).join('<br>') + '</p>').join('');
 }
+// Editor <-> saved text. Saved text: one line per line, **bold** markers. Editor: one <div> per line, <b> for bold.
+export function mdToHtml(text) {
+  return String(text).split('\n').map((line) => (line.trim() ? '<div>' + esc(line).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') + '</div>' : '<div><br></div>')).join('');
+}
+export function htmlToMd(root) {
+  let out = '';
+  const walk = (n) => {
+    if (n.nodeType === 3) { out += n.nodeValue.replace(/ /g, ' '); return; }
+    if (n.nodeType !== 1) return;
+    const tag = n.tagName;
+    if (tag === 'BR') { out += '\n'; return; }
+    const bold = tag === 'B' || tag === 'STRONG' || /bold|[6-9]00/.test(n.style?.fontWeight || '');
+    const block = tag === 'DIV' || tag === 'P';
+    if (block && out && !out.endsWith('\n')) out += '\n';
+    if (bold) out += '**';
+    n.childNodes.forEach(walk);
+    if (bold) out += '**';
+    if (block && !out.endsWith('\n')) out += '\n';
+  };
+  root.childNodes.forEach(walk);
+  return out.replace(/\*\*\*\*/g, '').replace(/\n{3,}/g, '\n\n').trim();
+}
 async function copyEmail(d, text) {
   const html = emailHtml(text);
   const plain = String(text).replace(/\*\*/g, '');
@@ -33,19 +55,18 @@ export function draftCard(d, { onChange = () => {}, showLead = false, ctx } = {}
   const body = h('textarea', { rows: Math.min(12, Math.max(4, d.body.split('\n').length + 1)), disabled: !ready });
   body.value = d.body;
   const isEmail = d.channel === 'email';
-  const preview = h('div', { class: 'card', style: 'margin-top:6px;padding:10px;background:#fafbff;font-size:14px;line-height:1.45' });
-  const drawPreview = () => { preview.innerHTML = emailHtml(body.value); };
-  drawPreview();
-  if (isEmail) body.addEventListener('input', drawPreview);
-  const makeBold = () => {
-    const a = body.selectionStart, z = body.selectionEnd;
-    if (a === z) { toast('Select the words to make bold first', true); return; }
-    const sel = body.value.slice(a, z);
-    const wrapped = /^\*\*.*\*\*$/s.test(sel) ? sel.slice(2, -2) : '**' + sel + '**';
-    body.setRangeText(wrapped, a, z, 'select'); drawPreview();
-  };
+  // Email drafts use a real editor: the words you bold look bold, and copying keeps the bold. The saved text keeps **bold** markers.
+  const editor = h('div', { style: 'min-height:140px;padding:8px 10px;border:1px solid #d5d9e6;border-radius:6px;background:' + (ready ? '#fff' : '#f3f4f8') + ';line-height:1.5;outline:none;overflow-wrap:anywhere' });
+  if (isEmail) {
+    editor.innerHTML = mdToHtml(d.body);
+    editor.setAttribute('contenteditable', ready ? 'true' : 'false');
+    editor.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain')); });
+    editor.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'b') { e.preventDefault(); document.execCommand('bold'); } });
+  }
+  const getBody = () => (isEmail ? htmlToMd(editor) : body.value);
+  const makeBold = () => { editor.focus(); document.execCommand('bold'); };
   const act = async (fn, msg) => { try { await fn(); if (msg) toast(msg); } catch (e) { toast(e.message, true); } onChange(); };
-  const saveEdit = () => act(() => api('PATCH', `/api/leads/drafts/${d.id}`, { body: body.value }), 'Draft saved (approval cleared)');
+  const saveEdit = () => act(() => api('PATCH', `/api/leads/drafts/${d.id}`, { body: getBody() }), 'Draft saved (approval cleared)');
   return h('div', { class: 'card', style: 'padding:12px;margin-bottom:10px' },
     h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;align-items:center' },
       showLead ? h('b', { style: 'cursor:pointer', onclick: () => openLead(d.lead_id, ctx, onChange) }, d.lead_name || '(no name)') : null,
@@ -56,9 +77,8 @@ export function draftCard(d, { onChange = () => {}, showLead = false, ctx } = {}
       d.status === 'sent' && d.replied_at ? h('span', { class: 'chip noav green' }, 'Replied') : null,
       h('span', { class: 'muted' }, `by ${d.created_name || '?'} · ${timeAgo(d.created_at)}`)),
     d.channel === 'email' && d.subject ? h('div', { style: 'margin-top:6px' }, h('b', null, 'Subject: '), d.subject) : null,
-    isEmail && ready ? h('div', { class: 'row', style: 'margin-top:6px;gap:6px;align-items:center' }, h('button', { class: 'btn small', title: 'Bold the selected words (adds ** around them)', style: 'font-weight:700', onclick: makeBold }, 'B'), h('span', { class: 'muted' }, 'Select words, press B. **words** = bold in the email.')) : null,
-    h('div', { style: 'margin-top:6px' }, body),
-    isEmail ? h('div', { style: 'margin-top:6px' }, h('div', { class: 'muted' }, 'Email preview'), preview) : null,
+    isEmail && ready ? h('div', { class: 'row', style: 'margin-top:6px;gap:6px;align-items:center' }, h('button', { class: 'btn small', title: 'Bold the selected words (Cmd/Ctrl+B also works if your browser lets the page have it)', style: 'font-weight:700', onmousedown: (e) => e.preventDefault(), onclick: makeBold }, 'B'), h('span', { class: 'muted' }, 'Select words, press B. Then Copy for email, or select all and copy.')) : null,
+    h('div', { style: 'margin-top:6px' }, isEmail ? editor : body),
     d.note ? h('div', { class: 'muted', style: 'margin-top:4px' }, 'Note: ' + d.note) : null,
     d.review_status === 'changes' && d.review_note ? h('div', { class: 'card', style: 'margin-top:6px;padding:8px;border-left:3px solid #e5484d' }, h('b', null, 'CEO asked for changes: '), d.review_note) : null,
     d.evidence ? h('div', { class: 'muted', style: 'margin-top:4px' }, 'Confirmation: ' + d.evidence) : null,
@@ -69,8 +89,8 @@ export function draftCard(d, { onChange = () => {}, showLead = false, ctx } = {}
       return url && label ? h('div', { style: 'margin-top:6px' }, missing ? h('span', { class: 'chip noav', style: 'margin-right:6px' }, 'No post link yet') : null, h('a', { class: 'btn small', href: /^https?:/i.test(url) ? url : 'https://' + url, target: '_blank', rel: 'noopener' }, icon('link', 14), label)) : null;
     })(),
     ready ? h('div', { class: 'row', style: 'margin-top:8px;gap:6px;flex-wrap:wrap' },
-      isEmail ? h('button', { class: 'btn small primary', title: 'Copies the email with bold and one link per line. Paste it into the mailbox.', onclick: () => copyEmail(d, body.value) }, icon('copy', 14), 'Copy for email') : null,
-      h('button', { class: 'btn small', onclick: () => { copyText(isEmail && d.subject ? `Subject: ${d.subject}\n\n${body.value}` : body.value); toast('Draft copied'); } }, icon('copy', 14), isEmail ? 'Copy plain' : 'Copy'),
+      isEmail ? h('button', { class: 'btn small primary', title: 'Copies the email with bold and one link per line. Paste it into the mailbox.', onclick: () => copyEmail(d, getBody()) }, icon('copy', 14), 'Copy for email') : null,
+      h('button', { class: 'btn small', onclick: () => { copyText(isEmail && d.subject ? `Subject: ${d.subject}\n\n${getBody().replace(/\*\*/g, '')}` : getBody()); toast('Draft copied'); } }, icon('copy', 14), isEmail ? 'Copy plain' : 'Copy'),
       h('button', { class: 'btn small', onclick: saveEdit }, 'Save edit'),
       // Step 1: send to the CEO. Step 2 (CEO only): approve or ask for changes with a comment.
       ['draft', 'changes'].includes(d.review_status) ? h('button', { class: 'btn small', onclick: () => act(() => api('POST', `/api/leads/drafts/${d.id}/submit`, {}), 'Sent to the CEO for approval') }, d.review_status === 'changes' ? 'Send to CEO again' : 'Send to CEO') : null,
