@@ -11,7 +11,7 @@ Read rules/writing.md first. It is the standard. This file holds the details a d
 ## Meetings
 - Zoom or Google Meet only; no phone calls.
 - Shiblu's availability: Tue, Wed, Thu after 3 PM Michigan time. Also open Fridays Dec 4, 11, 18 and Dec 21 to 28 any time. A person checks the calendar before any time is final.
-- Offer an in-person visit only within about 1.5 hours of Warren, MI (Ypsilanti, New Baltimore, Ann Arbor and Lansing are examples).
+- Offer an in-person visit only within about 1.5 hours of Macomb, MI (Ypsilanti, New Baltimore, Ann Arbor and Lansing are examples).
 
 ## Facts Shiblu may truthfully claim
 Use the shiblu-ahmad-profile skill. Pilot invites carry no credential lines. "Fellow Michigander" only when the lead's Michigan location is verified.
@@ -24,8 +24,8 @@ Every fact verified or phrased as a question; two to three raw video links on th
 
 ## Pattern B: the verified-problem email (a sales-style message, about 80 words)
 Use it when the lead has a verified, unique problem on its own website and an expert pilot invite is not the right fit. Subject follows the subject rules in writing.md.
-1. "Hi <First>,"
-2. Identity line: "I'm Shiblu Ahmad, a fellow Michigander and tech founder in Warren, Michigan." (Michigan only when verified; otherwise "a tech founder in Warren, Michigan".)
+1. A time wish, "GM, <First>," before noon Michigan time (see GREETING in writing.md)
+2. Identity line: "I'm Shiblu Ahmad, a fellow Michigander and tech founder in Macomb, Michigan." (Michigan only when verified; otherwise "a tech founder in Macomb, Michigan".)
 3. One short sentence on what was noticed on THEIR page (the unique problem and the exact page, for example the CALD renewal page for HCAM), then one sentence on the problem seen with this type of client. A claim about Shiblu's experience is used only for client types he really works with and is flagged for his confirmation.
 4. "I'm curious how you handle it at <company>." One easy question about how THEY work today.
 5. The meeting ask over Zoom or Google Meet with two named dates ("I'm free <Day Mon D> or <Day Mon D>, anytime after 3 PM ET. How does your calendar look?"). Add a visit only for close Michigan leads.

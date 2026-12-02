@@ -55,7 +55,7 @@ export function guideOf(l, { fit, counts = {}, today, rules, meetings = [] }) {
         dont: ['Do not pitch skillBNK yet.', 'Do not say "next week" without naming days.'] },
       first_message: { action: 'Send the first message (they accepted)', channel: 'LinkedIn message',
         how: ['Read the thread and the CRM history first. If an email already went out, remind them of it; if not, this is the expert pilot invite.', 'Name one verified fact about them, give two or three sample videos from the library, and ask for their expert feedback. Say there is no payment and no commitment.', 'Show it to Safiul or the CEO first if it is not already approved.', 'Send it from LinkedIn, then log a DM.'],
-        dont: ['No question-only message when a sample video fits.', 'No phone call: offer Zoom or Google Meet (or a visit if they are near Warren).'] },
+        dont: ['No question-only message when a sample video fits.', 'No phone call: offer Zoom or Google Meet (or a visit if they are near Macomb).'] },
       followup: { action: 'Send a follow-up message with a new angle', channel: 'LinkedIn message',
         how: ['Read the whole conversation first.', 'Write something new: a useful fact, a different question or a comment on their latest post. Not "just checking in".', 'Send it and log a DM.'],
         dont: ['Two unanswered messages is the limit. After that, stop.'] },

@@ -23,7 +23,7 @@ function buildNote({ first, fact, question, michigan }) {
   const f = String(fact || '').trim().replace(/[.!\s]+$/, '');
   const q = String(question || '').trim();
   const who = michigan ? 'a fellow Michigander and founder' : 'a founder';
-  return `Hi ${first}, I'm Shiblu, ${who} based in Warren. I saw ${f}. ${q} Glad to connect.`.replace(/\s+/g, ' ');
+  return `Hi ${first}, I'm Shiblu, ${who} based in Macomb. I saw ${f}. ${q} Glad to connect.`.replace(/\s+/g, ' ');
 }
 
 // Returns { errors: [...], warnings: [...] }. Errors block sending (H14, H15, H16 and the curious-question rule).
