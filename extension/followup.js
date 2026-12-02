@@ -3,21 +3,32 @@
 //    and saves the better verdict plus a draft. 2) A QUALIFY or PURSUE lead with no draft gets one more ChatGPT round that must end in a draft or an exact reason.
 // 3) An inbox, conversation or InMail task is only done when YOU press the button (it reads LinkedIn read-only, one lead at a time).
 // Nothing is ever sent. One round only, so it can never loop. Needs globals from sidepanel.js, sweep.js and deep.js.
-const WRITING = `HOW TO WRITE A FIRST TOUCH (connection note, first DM, first comment, first email, Contact Us form). This overrides any habit of describing what we do.
-- The goal is a quick reply. People reply when they feel noticed and asked about THEIR work. They ignore anything that smells like a sales pitch.
-- Shape, two or three short lines: (1) "Hi Name," (2) ONE real fact about THEM that we actually read (their class, program, post, role, location), said with simple interest, (3) ONE easy, specific question about how THEY handle something today, answerable in one line (for example: "Is it mostly paper, or do you use something?").
-- Intro: only "I'm Shiblu, a founder based in Warren, MI" (or "a fellow Michigander" when their Michigan location is verified), or "a tech founder with 25+ years of experience". Never write skillBNK, platform, LMS, software, automation, "we help", "we offer", free trial, demo, pilot, meeting, call or any price in a first touch.
-- The question is about THEM, never about our product. Never "would you be interested in", never "can I show you".
-- A connection note is 300 characters or fewer, holds the fact and the question, has no signature and no "Would love to connect!".
-- Good connection note: "Hi Samania, I'm Shiblu, a founder based in Warren, MI. I saw your CNA classes in Detroit. Curious how you track attendance and skills sign-offs for each cohort. Mostly paper?"
-- Make every note different. Read the profile and pick ONE specific hook that only this person has: a career move, something they built, a post, a role they are hiring for, an About line, a number (years, size), or where they are from. Never reuse the same skeleton for two leads (not every note is "I saw your X. Curious how you Y?").
-- Vary the question too: the hardest part of something, what made them start it, how they get new people up to speed, what works for them. Any of these can be the one question. A story question about them ("what made you start it?") is fine as a first touch.
-- Do not claim a background Shiblu has not stated. Never write "my background is in...", "caught my attention", "particularly relevant", "glad to connect".
-- SHIBLU'S VOICE for every DM and email: a busy, warm, plain-spoken founder. Short lines, one sentence per line, a blank line between lines. Greet by day or time when known ("GM, Brian," in the US morning), otherwise "Hi Name,". Simple words, contractions, "Pls" for please, no em dashes, no long sentences. A first DM ends with "No rush. Whenever you get a chance." and then "Thanks, Shiblu". An email ends with the closing block described in the EMAIL rule (the mailbox signature was removed). A connection note and a public comment have no closing and no signature.
-- EMAIL (Shiblu feedback 28 Nov 2026: the old emails were not attractive to read, and the founder talk belongs at the END, not first). Subject "Quick question about <their company or topic>". Body, 60 to 90 words, written for the reader, with NO intro about Shiblu at the start: "Hi First," then ONE or two short lines: how we found them (the real, verified source) plus ONE specific true thing about THEIR work that shows we really looked (no flattery words). Then "Two quick questions:" and exactly two short bullets, each answerable in one line and each pointing at the offer that may fit (platform: where courses and certificates live; AI content: who creates and updates lessons; automation: how enrollment and tracking are handled). Then ONE founder-curiosity sentence at the END of the body, for example "As a tech founder, I'm always curious how real businesses handle things like this behind the scenes." (vary the wording, keep it about curiosity, never about our product), then "Short answers are plenty. No rush. Whenever you get a chance." No product pitch, no meeting ask, no links or attachments in Email 1. The mailbox signature was removed, so END WITH THIS CLOSING BLOCK, typed once, and NOTHING after it: "Thanks," / "Shiblu Ahmad" / "Founder, skillBNK". Do not add a line about his years of experience or where he lives. Never type "Thanks, Shiblu" as a second sign-off. Shiblu is always in Bcc (the CRM adds it, do not write it).
-- SECOND MESSAGE (only after they reply): thank them in a few words, answer what they asked, then ask for time the way Shiblu does: "We can have a 15 min discovery meeting tomorrow or next Monday at 12:00 pm EST, How is your calendar?" A human confirms the calendar before any time is final.
-- Bad: anything that names or describes our product, offers something, or asks for time.
-- After they reply: answer THEIR words first, then ask ONE more question about the problem they named. Mention skillBNK, a free limited-time pilot or a short call only when they ask what we do, or after two real exchanges. Then offer two time options.`;
+const WRITING = `HOW TO WRITE A FIRST TOUCH (writing standard v8, 2 Dec 2026, from Shiblu). It overrides every older habit, including the old question-only template.
+- The goal is a real reply. A qualified lead must get something of value in the first message: a relevant sample video and an invitation to be an expert pilot user and give feedback. A message that only asks a question gives them nothing and gets few replies. This is a marketing message, so it must be relevant to THEM.
+- NAME: always write the full name "Shiblu Ahmad" in every intro and sign-off, never just "Shiblu".
+- MEETINGS: Zoom or Google Meet only. Never offer or ask for a phone call. Offer an in-person visit only when the lead is within about 1.5 hours of Warren, MI.
+- NO BRAGGING: no credential or experience lines (no years of experience, no past employers). Humble. The respect goes to them. "fellow Michigander" only when their Michigan location is verified, otherwise "a tech founder in Warren, Michigan".
+- TWO KINDS OF FIRST TOUCH:
+  (1) CONNECTION NOTE and PUBLIC COMMENT: short, no offer, no link. A note is 300 characters or fewer with no signature, "I'm Shiblu Ahmad", ONE hook that only this person has (a post, a program, a number, a career move), never an obvious fact from the profile such as their company name and town, never "glad to connect". If we already emailed or sent a form message, the note says so in one line.
+  (2) EMAIL, WEBSITE FORM, FIRST DM and INMAIL to a PURSUE or QUALIFY lead: the EXPERT PILOT INVITE below. Use a question-only message instead only when the lead is NURTURE, when no sample video fits their work, or when a person decides it is too early.
+- EXPERT PILOT INVITE (Shiblu's own Dec 1 sample, tightened). Layout, one idea per short paragraph:
+  Subject (email or InMail), 65 characters or fewer: "Michigan founder seeking your feedback on <their process> videos" or "<N> sample videos for <their process>: your expert feedback?" Use "Tech founder" if Michigan is not verified. Never vague ("quick question").
+  "Hi <First>,"
+  "I'm Shiblu Ahmad, a fellow Michigander and tech founder in Warren, Michigan, developing short videos that <what it does for their type of business, in their words>."
+  "With your <ONE verified fact about THEIR work, seen on their page>, I'd like to invite you to be one of our **select pilot users** and help shape it."
+  "A few samples:" then 2 to 3 raw YouTube links from the library below, each on its own line, matched to their work. Call them sample videos. Never say they were made for the lead.
+  "I would greatly appreciate your **expert feedback** on:" then three short bullets: how useful it would be for them, what to improve, what else could use short videos.
+  "You'd also get customized videos built from your own <instructions or materials>. There is **no payment and no commitment**, and I'd be glad to <visit your office | talk it through over Zoom or Google Meet>."
+  "Thank you, and I look forward to hearing your thoughts."
+  Closing block, typed once and nothing after it: "Thank you," / "Shiblu Ahmad" / "Founder, skillBNK". No price, no feature list, no architecture words (white label, multi-tenant).
+  In an email draft keep the **double asterisks** on those three key phrases; the person turns them into bold and highlight in the mailbox. In a LinkedIn message or InMail use plain text (the person may use Unicode bold). Keep it tight: no repeated words, no filler.
+- EMAIL FIRST, THEN LINKEDIN: for a qualified lead the order is email (or the website contact form), then the connection request, then a LinkedIn message that reminds them of the email: thanks for connecting, I sent an email with a few sample videos, pls take a look, I would value your feedback, no payment and no commitment, Shiblu Ahmad.
+- SAMPLE VIDEO LIBRARY (https://www.youtube.com/@skillBNK-com/videos, verified 1 Dec; never use the Jay Shop video without Shiblu's yes): real estate agent onboarding https://www.youtube.com/watch?v=npvhIttf2go ; commercial real estate https://www.youtube.com/watch?v=hjiuzADLW98 ; HVAC and field training https://www.youtube.com/watch?v=WMgijoPZ4DM ; recorded sessions into reusable training https://www.youtube.com/watch?v=wFfBUenQ1ds ; stop chasing employees to finish training https://www.youtube.com/watch?v=rX7-lxjjn8I ; enrollment form to active learner https://www.youtube.com/watch?v=2BjKXV0ffJk ; build your own enrollment form https://www.youtube.com/watch?v=cjOdiXhopZY ; certificates https://www.youtube.com/watch?v=H6l4yaJjUbc ; learner status https://www.youtube.com/watch?v=cTX63O9qP7I ; AI mock interviews https://www.youtube.com/watch?v=G7NONaXCDUQ ; AI lesson to assignment https://www.youtube.com/watch?v=G7oXj4dWzCQ ; track every program and cohort https://www.youtube.com/watch?v=7RpatUQLkns .
+- Question-only message (NURTURE, or no fitting video): "Hi Name," ONE real fact about THEM, ONE easy how, what or why question about their work, "No rush. Whenever you get a chance.", "Shiblu Ahmad". No product talk.
+- SHIBLU'S VOICE: a busy, warm, plain-spoken founder. Short lines, one sentence per line, a blank line between lines. Simple words, contractions, "Pls" for please, no em dashes, no long sentences.
+- Never write: "caught my attention", "glad to connect", "would love to connect", "particularly relevant", "my background", "I came across", "reach out", "stood out", "leverage", "streamline", "excited to", "I hope this finds you well".
+- SECOND MESSAGE (only after they reply): thank them in a few words, answer what they asked, then ask for time: "We can have a 15 min discovery meeting over Zoom or Google Meet tomorrow or next Monday at 12:00 pm EST, How is your calendar?" A human confirms the calendar before any time is final.
+- After they reply: answer THEIR words first, then ask ONE more question about the problem they named. Offer two time options over Zoom or Google Meet.`;
 const THREAD_HINT = /inbox|conversation|thread|inmail|sales navigator|messaging|latest reply|their reply|replied/i;
 const SALES_HINT = /sales navigator|inmail|\/sales\//i;
 const KEYWORDS = /pricing|price|fund|tuition|cost|corporate|enterprise|team|about|leadership|executive|staff|program|course|training|contact|learn more/i;
@@ -26,16 +37,27 @@ const KEYWORDS = /pricing|price|fund|tuition|cost|corporate|enterprise|team|abou
 // ── Style check on every first-touch draft: stock phrases, product talk, no/too many questions, yes/no questions, and the same opening as recent drafts ──
 const FIRST_TOUCH = ['linkedin_connect', 'linkedin_dm', 'email', 'website_contact'];
 const STOCK = /caught my attention|glad to connect|would love to connect|particularly relevant|my background|i noticed you|i came across|reach out|stood out|synerg|leverage|streamline|excited to|hope this (email|message)/i;
-const PITCH = /skillbnk|platform|\blms\b|software|automation|free (trial|pilot)|\bdemo\b|\bpilot\b|\bmeeting\b|schedule a|book a|our (product|solution|service)/i;
+const PITCH = /\bplatform\b|\blms\b|software|automation|free trial|\bdemo\b|white.?label|multi.?tenant|schedule a|book a|our (product|solution|service)|pricing|\$\d/i;
+const PILOT_INVITE = /select pilot users?/i;
+const CALL_OFFER = /\b(phone call|give you a call|quick call|short call|call me|on a call|jump on a call)\b/i;
 const openerOf = (b) => String(b || '').replace(/^\s*(hi|hello|hey|good \w+|gm)\b[^,!.\n]*[,!.]?\s*/i, '').toLowerCase().replace(/[^a-z\s]/g, '').replace(/\s+/g, ' ').trim().slice(0, 32);
 function lintDraft(x, recent) {
   if (!FIRST_TOUCH.includes(x.channel)) return [];
   const b = String(x.body || ''), issues = [];
   const stock = STOCK.exec(b); if (stock) issues.push(`stock phrase "${stock[0]}"`);
-  const pitch = PITCH.exec(b); if (pitch) issues.push(`mentions "${pitch[0]}" (no product, offer or meeting in a first touch)`);
-  const qs = b.match(/[^.!?\n]*\?/g) || [];
-  if (!qs.length) issues.push('no question'); else if (qs.length > 1) issues.push('more than one question');
-  else if (/^\s*(does|do|is|are|would|can|could|will)\b/i.test(qs[0])) issues.push('a yes/no question that probes for a need; ask how, what or why about THEIR work or story instead');
+  const pitch = PITCH.exec(b); if (pitch) issues.push(`mentions "${pitch[0]}" (no product talk, price or feature list in a first touch)`);
+  if (CALL_OFFER.test(b)) issues.push('offers a phone call; offer Zoom or Google Meet only');
+  if (/\bShiblu\b(?!\s+Ahmad)/.test(b)) issues.push('write the full name "Shiblu Ahmad"');
+  const pilot = PILOT_INVITE.test(b);
+  if (pilot) {
+    if (!/no payment and no commitment/i.test(b)) issues.push('the pilot invite must say "no payment and no commitment"');
+    if (x.channel === 'email' && (b.match(/youtube\.com\/watch\?v=/g) || []).length < 2) issues.push('the pilot email needs 2 to 3 sample video links');
+  } else {
+    const qs = b.match(/[^.!?\n]*\?/g) || [];
+    if (x.channel === 'linkedin_connect') { if (qs.length > 1) issues.push('more than one question'); }
+    else if (!qs.length) issues.push('no question and no pilot invite with sample videos'); else if (qs.length > 1) issues.push('more than one question');
+    else if (/^\s*(does|do|is|are|would|can|could|will)\b/i.test(qs[0])) issues.push('a yes/no question that probes for a need; ask how, what or why about THEIR work or story instead');
+  }
   if (x.channel === 'linkedin_connect' && b.length > 300) issues.push('over 300 characters');
   const o = openerOf(b); if (o && recent.filter((r) => r === o).length >= 1) issues.push('same opening as a recent draft');
   return issues;

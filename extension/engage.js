@@ -380,7 +380,7 @@ async function engageBatch(c, gen) {
   }
   elog(`Queue: found ${rows.length} unchecked leads from ${fetched} CRM rows; ${checkedToday} rows were already checked today.`, '');
   if (!rows.length) { elog('no unchecked fit leads left to look at today', 'ok'); return { handled: 0, looked: 0 }; }
-  const seen = await engSeen(); const useApi = aiProviders(c).length > 0; aiTrace(useApi ? `AI mode: ${aiProviders(c).map((x) => AI_NAME[x]).join(' then ')} API in the background. The ChatGPT tab is NOT used.` : 'AI mode: ChatGPT tab (slow). Enter an API key in this box to make it fast.'); let chatId = useApi ? null : await chatTab(cfg.project); let handled = 0, looked = 0;
+  const seen = await engSeen(); const useApi = aiProviders(c).length > 0; aiTrace(useApi ? `AI mode: ${aiProviders(c).map((x) => AI_NAME[x]).join(' then ')} API in the background. The ChatGPT tab is NOT used.` : 'AI mode: ChatGPT tab (slow). Enter an API key in this box to make it fast.'); let chatId = useApi ? null : await chatTab(cfg.project); let handled = 0, looked = 0, stalls = 0;
   const batch = rows.slice(0, c.perRun);
   for (let li = 0; li < batch.length; li++) {
     const lead = batch[li]; const marked = []; // posts marked as handled for this lead (un-marked again if the person chooses "Try this lead again")
@@ -440,6 +440,7 @@ async function engageBatch(c, gen) {
       await engHuman(5000, 15000, gen);
       engAlive(gen);
       step = 'Liking and commenting on the page';
+      await chrome.tabs.update(tabId, { active: true }).catch(() => {}); // a hidden tab is throttled by Chrome and the page script then runs far too slowly
       const res = await withTimeout(runIn(tabId, pageEngagePost, [{ key: post.key, like: d.like, comment: d.comment, dry: false }]), 150000, 'Liking and commenting on the page');
       if (!res || res.signin) throw Object.assign(new Error('LinkedIn asks you to sign in'), { fatal: true });
       if (res.trouble) throw Object.assign(new Error('LinkedIn showed a warning after the action'), { fatal: true, pause: true });
@@ -454,11 +455,16 @@ async function engageBatch(c, gen) {
         if (choice === 'stop') throw new Error('Stopped by you');
         if (choice === 'retry') { await engUnmark(marked); li--; continue; }
       } else engRow(lead, `${res.liked ? 'liked' : ''}${res.liked && res.commented ? ' and ' : ''}${res.commented ? 'commented: "' + d.comment + '"' : ''}${noCom ? ' · no comment: ' + noCom : ''} · logged in the CRM`, noCom ? 'muted' : 'ok');
-      handled++; refreshTargets(); engToday();
+      handled++; stalls = 0; refreshTargets(); engToday();
       await engHuman(12000, 40000, gen);
     } catch (e) {
       if (/Stopped by you/.test(e.message)) throw e;
       if (e.pause) { await engPause(e.message); throw e; }
+      if (step === 'Liking and commenting on the page' && /did not answer in \d+s/.test(String(e.message)) && ++stalls < 3) { // one slow page should not stop the whole run; three in a row still stops it
+        engRow(lead, `skipped: LinkedIn did not answer in time (${stalls} of 3 in a row). Look at the post by hand.`, 'err');
+        if (c.live) await crm('POST', `/api/leads/${lead.id}/activities`, { type: 'note', note: 'Auto-engage skipped this lead: the LinkedIn page did not answer in time while liking or commenting. Check the post by hand before trying again; a comment may or may not have gone through.' });
+        continue;
+      }
       engRow(lead, `error: ${e.message}`, 'err'); // any other error: stop here, show the popup and wait for the person
       const choice = await engHold(lead, step, e.message, { Stack: String(e.stack || '').split('\n').slice(0, 3).join(' | ') }, gen, { canRetry: !e.noRetry && marked.length === 0 });
       if (choice === 'stop') throw new Error('Stopped by you');
