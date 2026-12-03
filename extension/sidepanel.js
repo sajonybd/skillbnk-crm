@@ -15,13 +15,14 @@ const tabRetry = async (fn) => { for (let i = 0; ; i++) { try { return await fn(
 async function siteTabNow(key, url) {
   const isChat = key === 'chatgpt';
   const isEng = key.startsWith('eng-'); // Auto-engage has its own window and tab, so it never moves the research tabs
-  const wid = isChat ? chatWin : isEng ? engWin : workWin;
+  const shareEng = isChat && globalThis.engChatHere; // Auto-engage: ChatGPT and LinkedIn are two tabs in the same window
+  const wid = shareEng ? engWin : isChat ? chatWin : isEng ? engWin : workWin;
   let win = wid ? await chrome.windows.get(wid).catch(() => null) : null;
   let tab = workTabs[key] ? await chrome.tabs.get(workTabs[key]).catch(() => null) : null;
   if (tab && win && tab.windowId !== win.id) tab = null;
   if (!win) {
     win = await chrome.windows.create({ url, focused: false, type: 'normal', width: 1100, height: 800 });
-    if (isChat) chatWin = win.id; else if (isEng) engWin = win.id; else { workWin = win.id; for (const k of Object.keys(workTabs)) if (k !== 'chatgpt' && !k.startsWith('eng-')) delete workTabs[k]; }
+    if (shareEng) engWin = win.id; else if (isChat) chatWin = win.id; else if (isEng) engWin = win.id; else { workWin = win.id; for (const k of Object.keys(workTabs)) if (k !== 'chatgpt' && !k.startsWith('eng-')) delete workTabs[k]; }
     tab = win.tabs[0];
   }
   else if (tab) tab = await tabRetry(() => chrome.tabs.update(tab.id, { url, active: true }));
@@ -336,7 +337,7 @@ async function researchOne(lead) {
     }
     log(aim.on ? `Researching ${lead.first_name} ${lead.last_name} with the ${aim.names} API (web search on, no ChatGPT tab)…` : `Asking ChatGPT about ${lead.first_name} ${lead.last_name}…`);
     liveAt(3, chatLink ? 'Opening this lead\'s saved ChatGPT chat and sending only what is new' : 'Opening a new chat in the ChatGPT project, pasting the rules and the lead prompt');
-    const tabId = aim.on ? null : await chatTab(chatUrl);
+    globalThis.engChatHere = false; const tabId = aim.on ? null : await chatTab(chatUrl);
     $('live-read').style.display = aim.on ? 'none' : '';
     const manual = new Promise((res) => { manualResolve = res; });
     const pf = startPrefetch();
