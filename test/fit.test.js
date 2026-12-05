@@ -113,3 +113,28 @@ test('competitor: LMS or e-learning software company is skip', () => {
   assert.equal(r.competitor, true);
   assert.equal(fitOf({ company: 'Acme Plumbing', industry: 'Construction', employees: '11-50', title: 'CEO' }).competitor, false);
 });
+
+test('fit: industries with no training angle are skip, unless already in a conversation; real estate is not one of them (5 Dec 2026)', () => {
+  assert.equal(fitOf({ employees: '25', title: 'Owner', industry: 'accounting' }).suggest, 'skip');
+  assert.equal(fitOf({ employees: '25', title: 'Owner', industry: 'accounting', stage: 'Replied' }).suggest, 'good');
+  assert.equal(fitOf({ employees: '25', title: 'CEO', industry: 'real estate' }).suggest, 'good'); // brokerages train agents: AI video and agent training
+  assert.equal(fitOf({ employees: '15', title: 'Owner', industry: 'professional training & coaching' }).suggest, 'good');
+});
+
+test('fit: a small training provider with a decision maker is a lookalike to qualify, not nurture (5 Dec 2026)', () => {
+  const a = fitOf({ employees: '8', title: 'Founder & Executive Director', industry: 'professional training & coaching', company: 'Team Up Academy' });
+  assert.equal(a.suggest, 'qualify');
+  assert.equal(a.lookalike, true);
+  assert.equal(fitOf({ employees: '8', title: 'Founder', industry: 'management consulting' }).suggest, 'nurture');
+  assert.equal(fitOf({ employees: '8', title: 'Founder', industry: 'management consulting' }).lookalike, false);
+  assert.equal(fitOf({ employees: '30', title: 'CEO', industry: 'e-learning', company: 'Acme LMS software' }).lookalike, false); // competitor
+  assert.equal(fitOf({ employees: '40', title: 'CEO', industry: 'professional training & coaching' }).lookalike, false); // training center over 20 stays skip
+});
+
+test('fit: a small nonprofit that runs its own programs is a program_org lookalike (Jay Shop, Zaman type) (5 Dec 2026)', () => {
+  const a = fitOf({ employees: '30', title: 'Executive Director', industry: 'nonprofit organization management', company: 'Community Programs Inc' });
+  assert.equal(a.lookalike, true);
+  assert.equal(a.lookalike_kind, 'program_org');
+  assert.equal(fitOf({ employees: '8', title: 'Founder', industry: 'professional training & coaching' }).lookalike_kind, 'provider');
+  assert.equal(fitOf({ employees: '30', title: 'Operations Manager', industry: 'nonprofit organization management' }).lookalike, false); // cannot decide
+});

@@ -95,6 +95,32 @@ export function nonprofitOf(lead) {
   return NONPROFIT.test([lead.industry, lead.company].join(' '));
 }
 
+// Industries with NO training angle at all: skip as a customer. Kept deliberately short (5 Dec 2026): the CEO's example is an accountant who does company tax
+// documents, so there is no training need. Real estate, finance, insurance, staffing and marketing are NOT here: brokerages and agencies train their agents and
+// we offer them AI video and agent training. Matches the INDUSTRY field only, never the company name. A lead already in a conversation is exempt (see fitOf).
+const INDUSTRY_SKIP = /\b(accounting|legal services|law practice|government (administration|relations)|gambling|casinos?|defense|newspapers|motion pictures|animation)\b/i;
+export function industrySkip(lead) {
+  return INDUSTRY_SKIP.test(String(lead.industry ?? ''));
+}
+
+// Lookalike (5 Dec 2026): the leads we actually meet are of two kinds, plus partners.
+//  'provider'    = small, founder-led training, coaching or education provider (John Bones, Bernie Desantis, Lee Gamelin, Terry Bean, Joaquin Frias).
+//  'program_org' = a small nonprofit or community organization that runs its own programs and has staff to train (Jay Shop, Zaman International).
+// Partners (Patrick, Tonja, Gary, Dieter, learning-tech founders) come from conversations, not from size or title, so they are not filtered for here.
+// A suggestion to research, never a verdict. For a program_org, check where the money comes from: earned income and contracts are good, mostly grants is relationship only.
+export function lookalikeKind(lead, f = {}) {
+  const sig = signalsOf(lead);
+  const size = f.size ?? sizeOf(lead.employees).band;
+  const authority = f.authority ?? authorityOf(lead.title);
+  if (sig.competitor || industrySkip(lead) || authority !== 'dm' || !(size === 'small' || size === 'sweet')) return '';
+  if (sig.training) return 'provider';
+  if (nonprofitOf(lead)) return 'program_org';
+  return '';
+}
+export function isLookalike(lead, f = {}) {
+  return lookalikeKind(lead, f) !== '';
+}
+
 // One suggestion from the two signals. A person confirms it.
 export function fitOf(lead) {
   let size = sizeOf(lead.employees).band;
@@ -110,6 +136,7 @@ export function fitOf(lead) {
   if (trainOver && active) { suggest = 'qualify'; why = 'Training center with more than 20 employees, but already in an active conversation or meeting. The size rule is for cold outreach: do not close it. Continue and let the owner decide.'; }
   else if (size === 'big' && active) { suggest = 'qualify'; why = 'Over 100 employees, but already in an active conversation or meeting. The size rule is for cold outreach: do not close it. Continue and let the owner decide.'; }
   else if (signalsOf(lead).competitor && !active) { suggest = 'skip'; why = 'Looks like an LMS or e-learning software company: a competitor of skillBNK. Skip as a customer. Verify on the website first; if it is a real fit as a partner, ask the owner.'; }
+  else if (industrySkip(lead) && !active) { suggest = 'skip'; why = 'Industry (' + String(lead.industry).trim() + ') has no training angle (CEO, 5 Dec 2026: for example an accountant who does company tax documents). Skip as a customer; check only if there is a clear partner or referral path.'; }
   else if (trainOver) { suggest = 'skip'; why = 'Training center with more than 20 employees (CEO rule, 19 Nov 2026): it already uses an LMS or another solution. Skip as a customer; the honest paths left are partner or AI video content.'; }
   else if (tSize === 'cross' && size !== 'big') { suggest = 'qualify'; why = 'Training center whose headcount range crosses 20 employees: find the real headcount first. Over 20 = skip.'; }
   else if (signalsOf(lead).india && !active) { suggest = 'skip'; why = 'Located in India: strict screening. Skip unless there is clear evidence of active, structured training and decision-making authority.'; }
@@ -118,6 +145,7 @@ export function fitOf(lead) {
     why = `Over 100 but up to ${TRY_TEST.max_employees} employees. Company employee training (approved 12 Nov 2026 as told by Shiblu): try it only if it trains its OWN staff, no LMS is found, there is a recurring training need and a path to the owner or an executive. Max ${TRY_TEST.per_person_per_week} per person per week.`;
   }
   else if (size === 'big') { suggest = 'skip'; why = authority === 'low' ? 'Big company and a contact who cannot decide.' : 'Big company (over 100 employees).'; }
+  else if (size === 'small' && isLookalike(lead, { size, authority })) { suggest = 'qualify'; why = 'Under 10 employees, but a small training, coaching or education provider with a decision maker. This is the group our meetings come from (5 Dec 2026): verify on their own website that they deliver training and what they need.'; }
   else if (size === 'small') { suggest = 'nurture'; why = 'Under 10 employees.'; }
   else if (size === 'unknown') { suggest = 'qualify'; why = 'Headcount is missing or unclear.'; }
   else if (authority === 'low') { suggest = 'qualify'; why = 'Right size, but this contact probably cannot decide. Find the owner or CEO.'; }
@@ -128,6 +156,8 @@ export function fitOf(lead) {
     ...signalsOf(lead), nonprofit: nonprofitOf(lead),
     np_text: nonprofitOf(lead) ? 'Looks like a nonprofit or NGO: not excluded. Check where the money comes from (own earned income and contracts = good; mostly grants, donations or government = relationship only), whether they train their own staff, and who pays for the training.' : '',
     size, authority, suggest, why,
+    lookalike: !trainOver && suggest !== 'skip' && isLookalike(lead, { size, authority }),
+    lookalike_kind: !trainOver && suggest !== 'skip' ? lookalikeKind(lead, { size, authority }) : '',
     size_tone: tryTest ? 'amber' : SIZE_TEXT[size][0], size_text: tryTest ? 'Over 100 employees, up to 200: a company employee training candidate (see the checklist).' : SIZE_TEXT[size][1],
     auth_tone: AUTH_TEXT[authority][0], auth_text: AUTH_TEXT[authority][1],
   };

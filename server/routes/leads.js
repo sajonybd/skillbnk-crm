@@ -157,8 +157,10 @@ export function leadsRoutes(db) {
     else if (WORK_KEYS.includes(q.work)) { where.push(`${WORK_CASE} = ?`); params.push(q.work); }
     // Fit suggestions (headcount and title): size = big|sweet|small|unknown, authority = dm|maybe|low|unknown, suggest = skip|nurture|qualify|good
     if (q.size || q.authority || q.suggest) {
-      const ids = db.prepare("SELECT id, title, employees FROM leads WHERE deleted_at = ''").all()
-        .filter((x) => { const f = fitOf(x); return (!q.size || f.size === q.size) && (!q.authority || f.authority === q.authority) && (!q.suggest || f.suggest === q.suggest); })
+      const lookalike = q.suggest === 'lookalike';
+      const ids = db.prepare("SELECT id, title, employees, industry, company, city, state, country, stage, outreach_status, quality FROM leads WHERE deleted_at = ''").all()
+        .filter((x) => { const f = fitOf(x); return (!q.size || f.size === q.size) && (!q.authority || f.authority === q.authority)
+          && (!q.suggest || (lookalike ? f.lookalike && x.quality !== 'Not a Fit' && x.stage !== 'Closed' : f.suggest === q.suggest)); })
         .map((x) => x.id);
       where.push('l.id IN (SELECT value FROM json_each(?))'); params.push(JSON.stringify(ids));
     }
@@ -221,8 +223,9 @@ export function leadsRoutes(db) {
       sources: db.prepare("SELECT source AS k, COUNT(*) AS n FROM leads WHERE deleted_at = '' AND source != '' GROUP BY source ORDER BY n DESC").all(),
       fit: (() => {
         const out = { size: {}, authority: {}, suggest: {} };
-        for (const x of db.prepare("SELECT title, employees FROM leads WHERE deleted_at = ''").all()) {
+        for (const x of db.prepare("SELECT title, employees, industry, company, city, state, country, stage, outreach_status, quality FROM leads WHERE deleted_at = ''").all()) {
           const f = fitOf(x);
+          if (f.lookalike && x.quality !== 'Not a Fit' && x.stage !== 'Closed') out.suggest.lookalike = (out.suggest.lookalike || 0) + 1;
           for (const k of ['size', 'authority', 'suggest']) out[k][f[k]] = (out[k][f[k]] || 0) + 1;
         }
         return out;
