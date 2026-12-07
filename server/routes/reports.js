@@ -117,6 +117,27 @@ export function reportRoutes(db) {
     P.push('Never contact a lead marked Not a Fit, SKIP or Not interested. If unsure, ask before you reach out.');
     L.push('## Outreach Work', ...P.map((x) => `- ${x}`), '');
 
+    // Follow-up picture for the CEO (7 Dec 2026): who was emailed or messaged in the last 21 days, who replied, and what is due next.
+    const contacted = db.prepare(
+      `SELECT l.id, l.first_name, l.last_name, l.company, l.outreach_status, l.quality, MAX(a.created_at) AS last_at, COUNT(*) AS touches,
+              GROUP_CONCAT(DISTINCT a.type) AS types
+       FROM activities a JOIN leads l ON l.id = a.lead_id
+       WHERE l.deleted_at = '' AND l.owner_id = ? AND a.type IN ('email','linkedin_dm','linkedin_followup','linkedin_inmail','website_contact')
+         AND a.created_at >= datetime('now', '-21 days')
+       GROUP BY l.id ORDER BY last_at DESC`
+    ).all(u.id);
+    const ch = (t) => [/email|website_contact/.test(t) ? 'email' : '', /linkedin/.test(t) ? 'LinkedIn' : ''].filter(Boolean).join(' + ');
+    const ago = (iso) => { const d = Math.round((Date.parse(date + 'T12:00:00Z') - Date.parse(iso)) / 86400000); return d <= 0 ? 'today' : d === 1 ? '1 day ago' : `${d} days ago`; };
+    const line = (x) => `${who(x)}: ${ch(x.types)}, last ${ago(x.last_at)}${x.touches > 1 ? `, ${x.touches} touches` : ''}`;
+    const replied = contacted.filter((x) => x.outreach_status === 'R' || x.outreach_status === 'M');
+    const waiting = contacted.filter((x) => !['R', 'M', 'NI'].includes(x.outreach_status) && x.quality !== 'Not a Fit');
+    const dueF = m.actions.filter((a) => /follow|reply|message|email/i.test(a.verb));
+    const cap = (arr, f, n = 10) => [...arr.slice(0, n).map((x) => `- ${f(x)}`), ...(arr.length > n ? [`- and ${arr.length - n} more`] : [])];
+    L.push('## Follow-ups', `*Contacted in the last 21 days:* ${contacted.length} · *Replied:* ${replied.length} · *Waiting for a reply:* ${waiting.length}`, '');
+    L.push('*Replied (answer first):*', ...(replied.length ? cap(replied, (x) => line(x) + (x.outreach_status === 'M' ? ', meeting booked' : '')) : ['- None yet.']), '');
+    L.push('*Follow-ups due today:*', ...(dueF.length ? cap(dueF, (a) => `${who(a)}: ${a.verb.toLowerCase()}${a.late_days > 0 ? ` (${a.late_days}d late)` : ''}`) : ['- None due.']), '');
+    L.push('*Emailed or messaged, no reply yet:*', ...(waiting.length ? cap(waiting, line) : ['- None.']), '');
+
     L.push('## Review & Reporting', '- Share the drafted emails, messages and videos for review.', '- Send what is approved.', '- Log every email, message and video in the CRM.', '');
 
     // The CRM's due lead actions and team tasks stay in the web view only (tables below), not in the copied plan.
