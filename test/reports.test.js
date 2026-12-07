@@ -21,3 +21,13 @@ test('daily plan: owner layout with targets and a follow-up section; work update
   const eod = await (await fetch(base + `/api/reports/eod?user=${uid}`, { headers: { cookie } })).json();
   assert.doesNotMatch(eod.copy || '', /Carryover/);
 });
+test('work update names the qualified prospects with reason and next step', async () => {
+  const uid = db.prepare('SELECT id FROM users LIMIT 1').get().id; const now = new Date().toISOString();
+  const add = (f, l, co, ti, q, why, next) => { const id = db.prepare("INSERT INTO leads(first_name,last_name,company,title,quality,assessment,next_action,owner_id,created_at,updated_at,dedupe_key) VALUES (?,?,?,?,?,?,?,?,?,?,?)").run(f, l, co, ti, q, why, next, uid, now, now, f + l).lastInsertRowid;
+    db.prepare("INSERT INTO activities(lead_id,user_id,type,note,meta,created_at) VALUES (?,?,'quality_change','',?,?)").run(id, uid, JSON.stringify({ to: q }), now); };
+  add('Igor', 'Dorovskikh', 'EnGenious', 'CEO', 'Strategic Partnership', 'Runs a live 5-week AI testing program with students. Good fit.', 'Email the expert pilot invite with two sample videos');
+  add('Big', 'Corp', 'MegaCo', 'VP', 'Not a Fit', '', '');
+  const eod = await (await fetch(base + `/api/reports/eod?user=${uid}`, { headers: { cookie } })).json();
+  assert.match(eod.copy, /Igor Dorovskikh\* \(CEO, EnGenious\): Strategic Partnership\. Runs a live 5-week AI testing program with students\./);
+  assert.match(eod.copy, /Not a fit \(1\)/);
+});

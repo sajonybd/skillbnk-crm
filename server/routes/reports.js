@@ -66,7 +66,7 @@ export function reportRoutes(db) {
 
   const acts = (uid, from, to) => db.prepare(
     `SELECT a.type, a.note, a.meta, a.created_at, l.id AS lead_id, l.first_name, l.last_name, l.company, l.outreach_status, l.first_dm_date, l.stage, l.quality,
-            l.denial_reason, l.assessment, l.why_in_pipeline
+            l.denial_reason, l.assessment, l.why_in_pipeline, l.title, l.next_action
      FROM activities a JOIN leads l ON l.id = a.lead_id
      WHERE a.user_id = ? AND l.deleted_at = '' AND date(a.created_at, '${shift}') BETWEEN ? AND ? ORDER BY a.created_at`
   ).all(uid, from, to);
@@ -235,7 +235,7 @@ export function reportRoutes(db) {
     if (inv.length) C.push(`• Sent ${B(inv.length)} connection requests${withTarget('linkedin_connect')}.`);
     if (accU.length) C.push(`• Logged ${B(accU.length)} newly accepted connections (${names(acc, 4)}).`);
     if (dms.length) C.push(`• Sent ${B(dms.length)} LinkedIn messages and follow-ups${withTarget('linkedin_dm')}.`);
-    if (emails.length) C.push(`• Sent ${B(emails.length)} emails${withTarget('email')}.`);
+    if (emails.length) C.push(`• Sent ${B(emails.length)} emails${withTarget('email')} (${names(emails, 6)}).`);
     if (count('linkedin_like')) C.push(`• Completed ${B(count('linkedin_like'))} post likes${withTarget('linkedin_like')}.`);
     if (count('linkedin_follow')) C.push(`• Followed ${B(count('linkedin_follow'))} prospect and company profiles${withTarget('linkedin_follow')}.`);
     if (comments.length) C.push(`• Wrote ${B(comments.length)} comments on prospect and industry posts (engaged with ${names(comments, 4)}${tg('linkedin_comment') ? `; target ${tg('linkedin_comment')}` : ''}).`);
@@ -243,15 +243,40 @@ export function reportRoutes(db) {
     if (C[C.length - 1] === '*1. LinkedIn Outreach & Lead Activities*') C.push('• No outreach activity was logged today.');
     C.push('');
     C.push('*2. Lead Research & Qualification*');
+    const short = (t, n = 110) => { const x = clean(t).replace(/\s+/g, ' ').split(/(?<=[.!?])\s/)[0] || ''; return x.length > n ? x.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : x; };
     if (rs.length) {
       const fits = {};
       for (const x of rs.filter((y) => y.verdict === 'QUALIFIED')) fits[x.fit] = (fits[x.fit] || 0) + 1;
       const split = Object.entries(fits).map(([f, n]) => (f === '–' ? `${n} other` : `${n} ${f}`)).join(', ');
-      C.push(`• Screened and rated ${B(rs.length)} leads in the CRM:`);
-      if (ok) C.push(`  - ${B(ok)} QUALIFIED${split ? ` (${split})` : ''}`);
-      if (bad) C.push(`  - ${B(bad)} NOT A FIT`);
-      if (rs.length - ok - bad) C.push(`  - ${B(rs.length - ok - bad)} NURTURE / NOT INTERESTED`);
+      C.push(`• Screened and rated ${B(rs.length)} leads: ${B(ok)} qualified${split ? ` (${split})` : ''}, ${B(bad)} not a fit${rs.length - ok - bad ? `, ${B(rs.length - ok - bad)} nurture or not interested` : ''}.`);
+      const q = uniq(rs.filter((y) => y.verdict === 'QUALIFIED').map((y) => ({ ...y.lead, _fit: y.fit, _why: y.reason })));
+      if (q.length) {
+        C.push('', '*Qualified prospects and next step:*');
+        q.slice(0, 12).forEach((l, i) => {
+          const role = [clean(l.title), l.company].filter(Boolean).join(', ');
+          const why = short(l._why), next = short(l.next_action, 90);
+          C.push(`${i + 1}. *${nm(l)}*${role ? ` (${role})` : ''}: ${l._fit}.${why && why !== '–' ? ' ' + why : ''}${next ? ` _Next: ${next}_` : ''}`);
+        });
+        if (q.length > 12) C.push(`   and ${q.length - 12} more in the CRM.`);
+      }
+      const nf = rs.filter((y) => y.verdict === 'NOT A FIT');
+      if (nf.length) {
+        const why = {};
+        for (const y of nf) { const k = /^No reason written/.test(y.reason) ? 'No reason written in the CRM (please add one)' : short(y.reason, 60) || 'No reason written in the CRM (please add one)'; why[k] = (why[k] || 0) + 1; }
+        C.push('', `*Not a fit (${nf.length}), main reasons:*`, ...Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `• ${k}${n > 1 ? ` (${n})` : ''}`));
+      }
     } else C.push('• No leads were rated today.');
+    // Drafts written today and waiting for review (emails, messages, follow-ups)
+    const drafts = db.prepare(
+      `SELECT d.channel, d.status, l.first_name, l.last_name, l.company FROM drafts d JOIN leads l ON l.id = d.lead_id
+       WHERE d.created_by = ? AND l.deleted_at = '' AND date(d.created_at, '${shift}') = ?`
+    ).all(u.id, date);
+    if (drafts.length) {
+      const byCh = {};
+      for (const d of drafts) (byCh[d.channel] = byCh[d.channel] || []).push(d);
+      const CH = { email: 'email', linkedin_dm: 'LinkedIn message', linkedin_connect: 'connection note', linkedin_followup: 'follow-up', linkedin_inmail: 'InMail', website_contact: 'website form', linkedin_comment: 'comment' };
+      C.push('', `*Drafts prepared for review (${drafts.length}):*`, ...Object.entries(byCh).map(([c, arr]) => `• ${arr.length} ${CH[c] || c}${arr.length > 1 ? 's' : ''}: ${names(arr, 5)}`));
+    }
     C.push('');
     if (meets.length) {
       const done = meets.filter((x) => x.status === 'completed').length, booked = meets.filter((x) => x.booked_on === date).length;
