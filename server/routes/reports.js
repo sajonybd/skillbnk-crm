@@ -99,40 +99,36 @@ export function reportRoutes(db) {
        WHERE l.deleted_at = '' AND mt.scheduled_date = ? AND mt.status = 'booked' AND (l.owner_id = ? OR mt.booked_by = ?) ORDER BY mt.scheduled_time`
     ).all(date, u.id, u.id);
     const tasks = m.tasks;
-    // Top 3 priorities
-    const pri = [];
-    for (const x of meets) pri.push(`Meeting${x.scheduled_time ? ' at ' + x.scheduled_time : ''} with ${who(x)}: prepare the agenda and one-pager`);
-    for (const a of m.actions) { if (pri.length >= 3) break; pri.push(`${a.verb}: ${who(a)}${a.pursue ? ' (PURSUE)' : ''}`); }
-    L.push('## Top 3 priorities', ...(pri.length ? pri.slice(0, 3).map((x, i) => `${i + 1}. ${x}`) : ['1. No lead actions are due. Use the day for research and engagement.']), '');
+    // Plan layout (owner, 7 Dec 2026): Top 3 priorities, Daily outreach targets, Prospect research & outreach, Follow-ups & reporting.
+    const tv = (k) => m.targets.find((t) => t.metric === k)?.target || 0;
+    const research = Math.max(tv('linkedin_view'), tv('website_research')), emails = tv('email'), dms = tv('linkedin_dm');
+    const pri = meets.map((x) => `Meeting${x.scheduled_time ? ' at ' + x.scheduled_time : ''} with ${who(x)}: prepare the agenda and one-pager.`);
+    pri.push('LinkedIn outreach: identify and engage qualified prospects.', 'Email outreach: research and prepare targeted email prospects.', 'Share qualified prospects and drafted messages for review.');
+    L.push('## Top 3 Priorities', ...pri.slice(0, 3).map((x, i) => `${i + 1}. ${x}`), '');
 
-    L.push('## Outreach & research targets');
-    if (m.targets.length) L.push(...m.targets.map((t, i) => `${i + 1}. ${t.label}: **${t.target}**`));
-    else L.push('- No daily targets are set for you.');
-    L.push('');
+    const OUT_LABEL = { research: 'Lead & Website research', email: 'Emails', linkedin_dm: 'LinkedIn direct messages' };
+    const outT = [['research', research], ['email', emails], ['linkedin_dm', dms]].filter(([, n]) => n > 0);
+    L.push('## Daily Outreach Targets', ...(outT.length ? outT.map(([k, n], i) => `${i + 1}. ${OUT_LABEL[k]}: **${n}**`) : ['- No daily targets are set for you.']), '');
 
-    const byKind = {};
-    for (const a of m.actions) byKind[a.verb] = (byKind[a.verb] || 0) + 1;
-    L.push('## Follow-ups & pipeline');
-    if (!m.actions.length) L.push('- Nothing is due.');
-    else {
-      L.push(`**${m.summary.actions}** lead action${m.summary.actions === 1 ? '' : 's'} due; **${m.summary.shown}** planned for the day${m.summary.carry_over ? `, **${m.summary.carry_over}** carry over` : ''}.`, '');
-      L.push(...Object.entries(byKind).map(([k, n]) => `- ${k}: **${n}**`), '');
-      T.push('## Follow-up list', table(['#', 'Prospect', 'Action', 'Why', 'Due'], m.actions.map((a, i) => [i + 1, who(a) + (a.pursue ? ' [PURSUE]' : ''), a.verb, a.reason, a.late_days > 0 ? `${a.late_days}d late` : 'due'])), '');
-    }
-    if (m.summary.stale) L.push(`> ${m.summary.stale} stale leads (14+ days late) are waiting to be closed or moved to nurture.`);
-    L.push('');
+    const P = [];
+    if (emails) P.push(`Identify **${emails}** relevant prospects through website and LinkedIn research.`, 'Collect prospect details and verify contact information.', `Prepare **${emails}** personalized email drafts.`);
+    if (dms) P.push(`Identify **${dms}** qualified LinkedIn prospects.`, `Prepare **${dms}** personalized LinkedIn messages.`);
+    if (!P.length && research) P.push(`Research **${research}** leads and websites, and rate each one in the CRM.`);
+    P.push('Maintain an updated prospect list.');
+    L.push('## Prospect Research & Outreach', ...P.map((x) => `- ${x}`), '');
 
-    L.push('## Operations & team tasks');
-    const boldNums = (x) => String(x).replace(/\*\*/g, '').replace(/\d+(?:[-–]\d+)?%?/g, (n) => `**${n}**`);
-    L.push(...(tasks.length ? tasks.map((t) => `- ${t.window ? '**' + t.window + '** ' : ''}${boldNums(t.title)}${t.expected ? ': ' + boldNums(t.expected) : ''}`) : ['- No scheduled tasks.']), '');
+    L.push('## Follow-ups & Reporting', '- Share the qualified prospect list for review.', '- Share drafted email and LinkedIn messages.', '- Send the prepared outreach emails and messages after the evening.', '- Update the outreach progress and daily activity report.', '');
+
+    // The CRM's due lead actions and team tasks stay in the web view only (tables below), not in the copied plan.
+    if (m.actions.length) T.push('## Follow-up list (due in the CRM)', table(['#', 'Prospect', 'Action', 'Why', 'Due'], m.actions.map((a, i) => [i + 1, who(a) + (a.pursue ? ' [PURSUE]' : ''), a.verb, a.reason, a.late_days > 0 ? `${a.late_days}d late` : 'due'])), '');
+    if (tasks.length) T.push('## Team tasks', ...tasks.map((t) => `- ${t.window ? t.window + ' ' : ''}${t.title}${t.expected ? ': ' + t.expected : ''}`), '');
 
     if (meets.length) {
       L.push('## Meetings', ...meets.map((x) => `- ${x.scheduled_time || 'Time not set'}: ${who(x)}${x.notes ? ' (' + x.notes + ')' : ''}`), '');
       T.push('## Meetings table', table(['Time', 'Prospect', 'Notes'], meets.map((x) => [x.scheduled_time || '–', who(x), x.notes])), '');
     }
     // WhatsApp copy: single * for bold, operations tasks as "* " bullets, no tables.
-    const wa = L.join('\n').replace(/\*\*/g, '*').replace(/^# (.+)$/gm, '# *$1*').replace(/^## Operations & team tasks$/m, '## *Operations & team tasks*')
-      .replace(/(## \*Operations & team tasks\*\n)([\s\S]*?)(\n\n|$)/, (_, a, b, c) => a + b.replace(/^- /gm, '* ') + c);
+    const wa = L.join('\n').replace(/\*\*/g, '*').replace(/^# (.+)$/gm, '# *$1*').replace(/^\*Date:\* /m, '*Date:* ');
     return { md: [...L, ...T].join('\n'), copy: wa };
   }
 
@@ -218,7 +214,7 @@ export function reportRoutes(db) {
     if (inv.length) C.push(`• Sent ${B(inv.length)} connection requests${withTarget('linkedin_connect')}.`);
     if (accU.length) C.push(`• Logged ${B(accU.length)} newly accepted connections (${names(acc, 4)}).`);
     if (dms.length) C.push(`• Sent ${B(dms.length)} LinkedIn messages and follow-ups${withTarget('linkedin_dm')}.`);
-    if (emails.length) C.push(`• Sent ${B(emails.length)} emails.`);
+    if (emails.length) C.push(`• Sent ${B(emails.length)} emails${withTarget('email')}.`);
     if (count('linkedin_like')) C.push(`• Completed ${B(count('linkedin_like'))} post likes${withTarget('linkedin_like')}.`);
     if (count('linkedin_follow')) C.push(`• Followed ${B(count('linkedin_follow'))} prospect and company profiles${withTarget('linkedin_follow')}.`);
     if (comments.length) C.push(`• Wrote ${B(comments.length)} comments on prospect and industry posts (engaged with ${names(comments, 4)}${tg('linkedin_comment') ? `; target ${tg('linkedin_comment')}` : ''}).`);
@@ -264,17 +260,7 @@ export function reportRoutes(db) {
     if (hit.length) C.push(`• Target met or exceeded for: ${hit.map((k) => TARGET_METRICS[k]).join(', ')}.`);
     if (C[C.length - 1] === '*Key Outcomes*') C.push('• Daily activity logged in the CRM.');
     C.push('');
-    C.push("*Carryover & Tomorrow's Priorities*");
-    if (accU.length) C.push(`• Send first messages to today's ${B(accU.length)} accepted connections (${names(acc, 3)}).`);
-    if (left.responses.counts.replied) C.push(`• Answer ${B(left.responses.counts.replied)} ${left.responses.counts.replied === 1 ? 'reply' : 'replies'} waiting.`);
-    if (left.summary.actions) {
-      const byVerb = {};
-      for (const a of left.actions) byVerb[a.verb] = (byVerb[a.verb] || 0) + 1;
-      const top = Object.entries(byVerb).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([v, n]) => `${n} × ${v.toLowerCase()}`).join('; ');
-      C.push(`• Work through ${B(left.summary.actions)} lead actions due${top ? ` (mostly: ${top})` : ''}.`);
-    }
-    if (left.summary.stale) C.push(`• Close or nurture ${B(left.summary.stale)} stale leads.`);
-    if (undone.length) C.push(`• Finish ${B(undone.length)} open team tasks (${undone.slice(0, 3).map((t) => t.title).join('; ')}${undone.length > 3 ? ` and ${undone.length - 3} more` : ''}).`);
+    if (C[C.length - 1] === '') C.pop(); // no carryover section in the update (owner, 7 Dec 2026): tomorrow's work is in the next daily plan
     return { md: L.join('\n'), copy: C.join('\n') };
   }
 
