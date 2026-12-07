@@ -101,23 +101,23 @@ export function reportRoutes(db) {
     const tasks = m.tasks;
     // Plan layout (owner, 7 Dec 2026): Top 3 priorities, Daily outreach targets, Prospect research & outreach, Follow-ups & reporting.
     const tv = (k) => m.targets.find((t) => t.metric === k)?.target || 0;
-    const research = Math.max(tv('linkedin_view'), tv('website_research')), emails = tv('email'), dms = tv('linkedin_dm');
+    const emails = tv('email'), dms = tv('linkedin_dm'), fups = tv('linkedin_followup');
+    // Only the work that really gets done (Shiblu, 7 Dec 2026): new emails, new LinkedIn messages, follow-ups that carry a custom video. No big backlog numbers.
     const pri = meets.map((x) => `Meeting${x.scheduled_time ? ' at ' + x.scheduled_time : ''} with ${who(x)}: prepare the agenda and one-pager.`);
-    pri.push('LinkedIn outreach: identify and engage qualified prospects.', 'Email outreach: research and prepare targeted email prospects.', 'Share qualified prospects and drafted messages for review.');
+    pri.push('Write and send the new emails (main email first, ready for review).', 'Send the new LinkedIn messages.', 'Prepare the follow-up emails and their custom videos, then send them.');
     L.push('## Top 3 Priorities', ...pri.slice(0, 3).map((x, i) => `${i + 1}. ${x}`), '');
 
-    const OUT_LABEL = { research: 'Lead & Website research', email: 'Emails', linkedin_dm: 'LinkedIn direct messages' };
-    const outT = [['research', research], ['email', emails], ['linkedin_dm', dms]].filter(([, n]) => n > 0);
-    L.push('## Daily Outreach Targets', ...(outT.length ? outT.map(([k, n], i) => `${i + 1}. ${OUT_LABEL[k]}: **${n}**`) : ['- No daily targets are set for you.']), '');
+    const outT = [['New emails', emails], ['New LinkedIn messages', dms], ['Follow-ups with a custom video', fups]].filter(([, n]) => n > 0);
+    L.push('## Daily Outreach Targets', ...(outT.length ? outT.map(([k, n], i) => `${i + 1}. ${k}: **${n}**`) : ['- No daily targets are set for you.']), '');
 
     const P = [];
-    if (emails) P.push(`Identify **${emails}** relevant prospects through website and LinkedIn research.`, 'Collect prospect details and verify contact information.', `Prepare **${emails}** personalized email drafts.`);
-    if (dms) P.push(`Identify **${dms}** qualified LinkedIn prospects.`, `Prepare **${dms}** personalized LinkedIn messages.`);
-    if (!P.length && research) P.push(`Research **${research}** leads and websites, and rate each one in the CRM.`);
-    P.push('Maintain an updated prospect list.');
-    L.push('## Prospect Research & Outreach', ...P.map((x) => `- ${x}`), '');
+    if (emails) P.push(`Find **${emails}** fit prospects (PURSUE or QUALIFY only) and verify each email address.`, `Write **${emails}** personalized first emails for review, then send them.`);
+    if (dms) P.push(`Write and send **${dms}** personalized LinkedIn messages.`);
+    if (fups) P.push(`Make **${fups}** custom videos for leads who are due a follow-up, and send **${fups}** follow-up emails with them.`);
+    P.push('Never contact a lead marked Not a Fit, SKIP or Not interested. If unsure, ask before you reach out.');
+    L.push('## Outreach Work', ...P.map((x) => `- ${x}`), '');
 
-    L.push('## Follow-ups & Reporting', '- Share the qualified prospect list for review.', '- Share drafted email and LinkedIn messages.', '- Send the prepared outreach emails and messages after the evening.', '- Update the outreach progress and daily activity report.', '');
+    L.push('## Review & Reporting', '- Share the drafted emails, messages and videos for review.', '- Send what is approved.', '- Log every email, message and video in the CRM.', '');
 
     // The CRM's due lead actions and team tasks stay in the web view only (tables below), not in the copied plan.
     if (m.actions.length) T.push('## Follow-up list (due in the CRM)', table(['#', 'Prospect', 'Action', 'Why', 'Due'], m.actions.map((a, i) => [i + 1, who(a) + (a.pursue ? ' [PURSUE]' : ''), a.verb, a.reason, a.late_days > 0 ? `${a.late_days}d late` : 'due'])), '');
